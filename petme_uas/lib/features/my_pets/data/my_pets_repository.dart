@@ -2,6 +2,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/config/supabase_config.dart';
+import '../domain/protected_wildlife_validator.dart';
 import 'models/my_pet.dart';
 import 'pet_image_service.dart';
 
@@ -21,6 +22,7 @@ class PetSaveInput {
     this.status,
     this.retainedImageUrls = const [],
     this.newImageFiles = const [],
+    this.isProtectedWildlifeDeclared = false,
   });
 
   final String name;
@@ -36,6 +38,7 @@ class PetSaveInput {
   final String? status; // 'available' | 'reserved' | 'adopted' | 'sold'
   final List<String> retainedImageUrls;
   final List<XFile> newImageFiles;
+  final bool isProtectedWildlifeDeclared;
 }
 
 /// Kontrak abstrak untuk mengakses dan mengelola listing hewan milik pengguna.
@@ -109,6 +112,11 @@ class MyPetsRepository implements BaseMyPetsRepository {
 
   @override
   Future<MyPet> createPet(PetSaveInput input) async {
+    ProtectedWildlifeValidator.validateOrThrow(
+      name: input.name,
+      breed: input.breed,
+      isDeclarationAccepted: input.isProtectedWildlifeDeclared,
+    );
     final userId = _requireUserId();
     final uploadedUrls = await _imageService.uploadPetImages(
       ownerId: userId,
@@ -149,6 +157,11 @@ class MyPetsRepository implements BaseMyPetsRepository {
 
   @override
   Future<MyPet> updatePet(String petId, PetSaveInput input) async {
+    ProtectedWildlifeValidator.validateOrThrow(
+      name: input.name,
+      breed: input.breed,
+      isDeclarationAccepted: input.isProtectedWildlifeDeclared,
+    );
     final userId = _requireUserId();
     final uploadedUrls = await _imageService.uploadPetImages(
       ownerId: userId,

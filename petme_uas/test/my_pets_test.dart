@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:petme_uas/features/my_pets/data/models/my_pet.dart';
 import 'package:petme_uas/features/my_pets/data/my_pets_repository.dart';
 import 'package:petme_uas/features/my_pets/data/pet_image_service.dart';
+import 'package:petme_uas/features/my_pets/domain/protected_wildlife_validator.dart';
 import 'package:petme_uas/features/my_pets/presentation/providers/my_pets_provider.dart';
 import 'package:petme_uas/features/my_pets/presentation/screens/my_pets_screen.dart';
 import 'package:petme_uas/features/my_pets/presentation/screens/pet_form_screen.dart';
@@ -550,6 +551,7 @@ void main() {
           province: 'Bali',
           city: 'Denpasar',
           newImageFiles: [XFile('/tmp/a.jpg'), XFile('/tmp/b.jpg')],
+          isProtectedWildlifeDeclared: true,
         ),
       );
 
@@ -580,6 +582,7 @@ void main() {
           province: 'Bali',
           city: 'Denpasar',
           newImageFiles: [XFile('/tmp/a.jpg')],
+          isProtectedWildlifeDeclared: true,
         ),
       );
 
@@ -606,6 +609,7 @@ void main() {
           province: 'Bali',
           city: 'Denpasar',
           newImageFiles: [XFile('/tmp/a.jpg')],
+          isProtectedWildlifeDeclared: true,
         ),
       );
 
@@ -639,6 +643,7 @@ void main() {
           city: 'Denpasar',
           retainedImageUrls: const ['https://example.com/old-1.jpg'],
           newImageFiles: [XFile('/tmp/new.jpg')],
+          isProtectedWildlifeDeclared: true,
         ),
       );
 
@@ -733,6 +738,15 @@ void main() {
       expect(find.text('2 foto'), findsOneWidget);
 
       await tester.ensureVisible(
+        find.byKey(const Key('pet_form_wildlife_declaration_checkbox')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const Key('pet_form_wildlife_declaration_checkbox')),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(
         find.byKey(const Key('pet_form_submit_button')),
       );
       await tester.pumpAndSettle();
@@ -742,6 +756,215 @@ void main() {
       expect(submitted, isNotNull);
       expect(submitted!.retainedImageUrls, ['https://example.com/old2.jpg']);
       expect(submitted!.newImageFiles.length, 1);
+      expect(submitted!.isProtectedWildlifeDeclared, isTrue);
+    });
+  });
+
+  group('ProtectedWildlifeValidator & T09', () {
+    test('rejects Kukang in name and Elang in breed', () {
+      final kukang = ProtectedWildlifeValidator.validateField(
+        value: 'Kukang Jawa',
+        fieldLabel: 'Nama hewan',
+      );
+      expect(kukang, isNotNull);
+      expect(kukang!.matchedTerm, 'Kukang');
+
+      final elang = ProtectedWildlifeValidator.validateField(
+        value: 'Elang Bondol',
+        fieldLabel: 'Ras / Breed',
+      );
+      expect(elang, isNotNull);
+      expect(elang!.matchedTerm, 'Elang');
+    });
+
+    test('rejects Orangutan, Orang Utan, Cenderawasih, and Cendrawasih', () {
+      expect(
+        ProtectedWildlifeValidator.validateField(
+          value: 'Orangutan Sumatera',
+          fieldLabel: 'Nama hewan',
+        ),
+        isNotNull,
+      );
+      expect(
+        ProtectedWildlifeValidator.validateField(
+          value: 'Orang Utan Kalimantan',
+          fieldLabel: 'Nama hewan',
+        ),
+        isNotNull,
+      );
+      expect(
+        ProtectedWildlifeValidator.validateField(
+          value: 'Burung Cenderawasih',
+          fieldLabel: 'Nama hewan',
+        ),
+        isNotNull,
+      );
+      expect(
+        ProtectedWildlifeValidator.validateField(
+          value: 'Cendrawasih Kuning',
+          fieldLabel: 'Nama hewan',
+        ),
+        isNotNull,
+      );
+    });
+
+    test('is case-insensitive and allows normal words without false positives',
+        () {
+      expect(
+        ProtectedWildlifeValidator.validateField(
+          value: 'kOmOdO',
+          fieldLabel: 'Nama hewan',
+        ),
+        isNotNull,
+      );
+      expect(
+        ProtectedWildlifeValidator.validateField(
+          value: 'Mochi Pelangi',
+          fieldLabel: 'Nama hewan',
+        ),
+        isNull,
+      );
+      expect(
+        ProtectedWildlifeValidator.validateField(
+          value: 'Domestik',
+          fieldLabel: 'Ras / Breed',
+        ),
+        isNull,
+      );
+    });
+
+    testWidgets('rejects submit when declaration checkbox is unchecked',
+        (tester) async {
+      PetFormData? submitted;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PetFormScreen(
+            initialPet: _samplePet(id: 'pet-valid', name: 'Mochi'),
+            onSubmit: (data) => submitted = data,
+          ),
+        ),
+      );
+
+      await tester.ensureVisible(
+        find.byKey(const Key('pet_form_submit_button')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('pet_form_submit_button')));
+      await tester.pumpAndSettle();
+
+      expect(submitted, isNull);
+      expect(
+        find.text(ProtectedWildlifeValidator.declarationRequiredMessage),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
+        'rejects submit when checkbox is checked but name contains blacklist',
+        (tester) async {
+      PetFormData? submitted;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PetFormScreen(
+            initialPet: _samplePet(id: 'pet-invalid', name: 'Kukang Mini'),
+            onSubmit: (data) => submitted = data,
+          ),
+        ),
+      );
+
+      await tester.ensureVisible(
+        find.byKey(const Key('pet_form_wildlife_declaration_checkbox')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const Key('pet_form_wildlife_declaration_checkbox')),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(
+        find.byKey(const Key('pet_form_submit_button')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('pet_form_submit_button')));
+      await tester.pumpAndSettle();
+
+      expect(submitted, isNull);
+      expect(find.textContaining('Kukang'), findsWidgets);
+    });
+
+    test('provider rejects blacklisted input without calling repository',
+        () async {
+      final repo = FakeMyPetsRepository(imageService: FakePetImageService());
+      final provider = MyPetsProvider(repo);
+
+      final ok = await provider.savePet(
+        input: const PetSaveInput(
+          name: 'Tarsius',
+          category: 'Lainnya',
+          listingType: 'sale',
+          price: 100000,
+          isVaccinated: false,
+          province: 'Bali',
+          city: 'Kota Denpasar',
+          isProtectedWildlifeDeclared: true,
+        ),
+      );
+
+      expect(ok, isFalse);
+      expect(provider.isSaving, isFalse);
+      expect(provider.errorMessage, contains('Tarsius'));
+      expect(repo.lastSavedInput, isNull);
+    });
+
+    test('provider rejects when declaration is not accepted', () async {
+      final repo = FakeMyPetsRepository(imageService: FakePetImageService());
+      final provider = MyPetsProvider(repo);
+
+      final ok = await provider.savePet(
+        input: const PetSaveInput(
+          name: 'Mochi',
+          category: 'Kucing',
+          listingType: 'adoption',
+          price: 0,
+          isVaccinated: true,
+          province: 'Bali',
+          city: 'Kota Denpasar',
+          isProtectedWildlifeDeclared: false,
+        ),
+      );
+
+      expect(ok, isFalse);
+      expect(provider.isSaving, isFalse);
+      expect(
+        provider.errorMessage,
+        ProtectedWildlifeValidator.declarationRequiredMessage,
+      );
+      expect(repo.lastSavedInput, isNull);
+    });
+
+    test('repository rejects blacklisted input before uploading images',
+        () async {
+      final fakeImageService = FakePetImageService(
+        uploadError: Exception('Should not be called'),
+      );
+      final repo = MyPetsRepository(imageService: fakeImageService);
+
+      await expectLater(
+        () => repo.createPet(
+          PetSaveInput(
+            name: 'Penyu Hijau',
+            category: 'Lainnya',
+            listingType: 'sale',
+            price: 500000,
+            isVaccinated: false,
+            province: 'Bali',
+            city: 'Kota Denpasar',
+            newImageFiles: [XFile('/tmp/penyu.jpg')],
+            isProtectedWildlifeDeclared: true,
+          ),
+        ),
+        throwsA(isA<ProtectedWildlifeException>()),
+      );
     });
   });
 }

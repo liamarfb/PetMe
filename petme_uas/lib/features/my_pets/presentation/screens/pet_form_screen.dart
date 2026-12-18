@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/constants/indonesia_regions.dart';
 import '../../data/models/my_pet.dart';
+import '../../domain/protected_wildlife_validator.dart';
 import '../widgets/pet_image_picker_section.dart';
 
 /// Data hasil pengisian form tambah/edit hewan yang sesuai dengan kolom tabel `pets`.
@@ -24,6 +25,7 @@ class PetFormData {
     this.status,
     this.retainedImageUrls = const [],
     this.newImageFiles = const [],
+    this.isProtectedWildlifeDeclared = false,
   });
 
   final String name;
@@ -39,6 +41,7 @@ class PetFormData {
   final String? status; // 'available' | 'reserved' | 'adopted' | 'sold'
   final List<String> retainedImageUrls;
   final List<XFile> newImageFiles;
+  final bool isProtectedWildlifeDeclared;
 }
 
 /// Form tambah dan edit hewan peliharaan (T08-A).
@@ -110,6 +113,8 @@ class _PetFormScreenState extends State<PetFormScreen> {
   late String _selectedStatus;
   late List<String> _retainedImageUrls;
   final List<XFile> _newImageFiles = [];
+  bool _isDeclarationAccepted = false;
+  bool _showDeclarationError = false;
 
   @override
   void initState() {
@@ -246,9 +251,33 @@ class _PetFormScreenState extends State<PetFormScreen> {
     });
   }
 
+  String? _validateName(String? value) {
+    final requiredError = _validateRequiredText(value, 'Nama hewan');
+    if (requiredError != null) return requiredError;
+    final violation = ProtectedWildlifeValidator.validateField(
+      value: value,
+      fieldLabel: 'Nama hewan',
+    );
+    return violation?.message;
+  }
+
+  String? _validateBreed(String? value) {
+    final violation = ProtectedWildlifeValidator.validateField(
+      value: value,
+      fieldLabel: 'Ras / Breed',
+    );
+    return violation?.message;
+  }
+
   Future<void> _handleSubmit() async {
     final form = _formKey.currentState;
-    if (form == null || !form.validate()) {
+    final isFormValid = form != null && form.validate();
+
+    if (!_isDeclarationAccepted) {
+      setState(() => _showDeclarationError = true);
+    }
+
+    if (!isFormValid || !_isDeclarationAccepted) {
       return;
     }
 
@@ -273,6 +302,7 @@ class _PetFormScreenState extends State<PetFormScreen> {
       status: widget.isEditMode ? _selectedStatus : null,
       retainedImageUrls: List<String>.unmodifiable(_retainedImageUrls),
       newImageFiles: List<XFile>.unmodifiable(_newImageFiles),
+      isProtectedWildlifeDeclared: _isDeclarationAccepted,
     );
 
     await widget.onSubmit?.call(data);
@@ -359,8 +389,7 @@ class _PetFormScreenState extends State<PetFormScreen> {
                     label: 'Nama Hewan *',
                     hint: 'Contoh: Mochi',
                   ),
-                  validator: (value) =>
-                      _validateRequiredText(value, 'Nama hewan'),
+                  validator: _validateName,
                 ),
                 const SizedBox(height: 14),
                 DropdownButtonFormField<String>(
@@ -391,6 +420,7 @@ class _PetFormScreenState extends State<PetFormScreen> {
                     label: 'Ras / Breed (Opsional)',
                     hint: 'Contoh: Persia, Domestik, Poodle',
                   ),
+                  validator: _validateBreed,
                 ),
               ],
             ),
@@ -593,6 +623,64 @@ class _PetFormScreenState extends State<PetFormScreen> {
               onRemoveRetainedImage: _handleRemoveRetainedImage,
               onRemoveNewImage: _handleRemoveNewImage,
               isEnabled: !widget.isSubmitting,
+            ),
+            const SizedBox(height: 16),
+            Container(
+              decoration: BoxDecoration(
+                color: _surfaceWhite,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: _showDeclarationError
+                      ? Colors.redAccent
+                      : _borderCream,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Material(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(16),
+                    clipBehavior: Clip.antiAlias,
+                    child: CheckboxListTile(
+                      key: const Key('pet_form_wildlife_declaration_checkbox'),
+                      value: _isDeclarationAccepted,
+                      activeColor: _primaryTerracotta,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: const Text(
+                        ProtectedWildlifeValidator.declarationText,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: _textPrimary,
+                          height: 1.4,
+                        ),
+                      ),
+                      onChanged: widget.isSubmitting
+                          ? null
+                          : (value) {
+                              setState(() {
+                                _isDeclarationAccepted = value ?? false;
+                                if (_isDeclarationAccepted) {
+                                  _showDeclarationError = false;
+                                }
+                              });
+                            },
+                    ),
+                  ),
+                  if (_showDeclarationError)
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      child: Text(
+                        ProtectedWildlifeValidator.declarationRequiredMessage,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.redAccent,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
             const SizedBox(height: 24),
             SizedBox(

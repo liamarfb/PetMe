@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../data/models/my_pet.dart';
 import '../../data/my_pets_repository.dart';
 import '../../data/pet_image_service.dart';
+import '../../domain/protected_wildlife_validator.dart';
 
 /// State management untuk halaman Hewan Saya (T07) mengikuti pola
 /// Screen -> Provider -> Repository -> Supabase.
@@ -125,6 +126,12 @@ class MyPetsProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
+      ProtectedWildlifeValidator.validateOrThrow(
+        name: input.name,
+        breed: input.breed,
+        isDeclarationAccepted: input.isProtectedWildlifeDeclared,
+      );
+
       if (petId == null) {
         final created = await _repository.createPet(input);
         _pets = [created, ..._pets];
@@ -136,6 +143,9 @@ class MyPetsProvider extends ChangeNotifier {
       }
       _errorMessage = null;
       return true;
+    } on ProtectedWildlifeException catch (e) {
+      _errorMessage = e.message;
+      return false;
     } on PetImageException catch (e) {
       _errorMessage = e.message;
       return false;
