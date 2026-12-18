@@ -18,7 +18,6 @@ import 'features/catalog/data/pet_model.dart';
 import 'features/catalog/data/supabase_catalog_repository.dart';
 import 'features/catalog/data/supabase_wishlist_repository.dart';
 import 'features/catalog/data/wishlist_repository.dart';
-import 'features/catalog/preview/petme_preview_theme.dart';
 import 'features/catalog/providers/catalog_provider.dart';
 import 'features/catalog/providers/wishlist_provider.dart';
 import 'features/catalog/screens/favorites_screen.dart';
@@ -118,7 +117,14 @@ class PetMeApp extends StatelessWidget {
         builder: (context, child) {
           final brightness = Theme.of(context).brightness;
           return legacy_material.Theme(
-            data: buildPetMeTheme(brightness),
+            data: legacy_material.ThemeData(
+              useMaterial3: true,
+              brightness: brightness,
+              colorScheme: legacy_material.ColorScheme.fromSeed(
+                seedColor: const Color(0xFFC2410C),
+                brightness: brightness,
+              ),
+            ),
             child: legacy_material.ScaffoldMessenger(
               child: legacy_material.Material(
                 type: legacy_material.MaterialType.transparency,

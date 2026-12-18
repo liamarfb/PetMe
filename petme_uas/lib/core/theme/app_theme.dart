@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/catalog/preview/petme_preview_theme.dart';
+
 /// Token warna semantik tambahan untuk aplikasi PetMe (Adopsi, Jual Beli,
 /// Rekber, dan aksen hangat) yang adaptif di Light Mode maupun Dark Mode.
 @immutable
@@ -171,6 +173,7 @@ class AppTheme {
     return _buildTheme(
       colorScheme: colorScheme,
       petMeColors: PetMeColors.light,
+      catalogPalette: PetMePalette.light,
       scaffoldBackgroundColor: const Color(0xFFFFF7ED),
       inputFillColor: const Color(0xFFFFFBF5),
     );
@@ -215,6 +218,7 @@ class AppTheme {
     return _buildTheme(
       colorScheme: colorScheme,
       petMeColors: PetMeColors.dark,
+      catalogPalette: PetMePalette.dark,
       scaffoldBackgroundColor: const Color(0xFF14100E),
       inputFillColor: const Color(0xFF241C18),
     );
@@ -223,6 +227,7 @@ class AppTheme {
   static ThemeData _buildTheme({
     required ColorScheme colorScheme,
     required PetMeColors petMeColors,
+    required PetMePalette catalogPalette,
     required Color scaffoldBackgroundColor,
     required Color inputFillColor,
   }) {
@@ -235,7 +240,7 @@ class AppTheme {
       useMaterial3: true,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: scaffoldBackgroundColor,
-      extensions: [petMeColors],
+      extensions: [petMeColors, catalogPalette],
       textTheme: baseTextTheme.copyWith(
         headlineMedium: baseTextTheme.headlineMedium?.copyWith(
           fontWeight: FontWeight.w800,
