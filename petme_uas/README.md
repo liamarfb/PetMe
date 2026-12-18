@@ -1,17 +1,9 @@
-# petme_uas
+## Cara Menjalankan Aplikasi
 
-A new Flutter project.
+Aplikasi ini menggunakan `--dart-define` agar kredensial Supabase tidak tersimpan di dalam kode.
 
-## Getting Started
-
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```bash
+flutter pub get
+flutter run \
+  --dart-define=SUPABASE_URL= https://pmbqcnhbqltceqhyqgyi.supabase.co
+  --dart-define=SUPABASE_ANON_KEY= hEPoV9vknnf93ki4Dg9BMA_5fJscYaV
