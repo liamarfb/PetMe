@@ -7,6 +7,9 @@ import 'package:provider/provider.dart';
 
 import 'core/config/supabase_config.dart';
 import 'core/theme/app_theme.dart';
+import 'core/utils/currency_formatter.dart';
+import 'features/adoption/presentation/screens/adoption_form_screen.dart';
+import 'features/adoption/presentation/screens/incoming_request_screen.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/data/profile_repository.dart';
 import 'features/auth/presentation/providers/auth_provider.dart';
@@ -322,20 +325,77 @@ class _PetMeMainShellState extends State<_PetMeMainShell> {
       return;
     }
 
+    final currentUserId = auth.currentUser?.id;
+    final isOwnPet = currentUserId != null && pet.ownerId == currentUserId;
+
     if (pet.isAdoption) {
+      if (isOwnPet) {
+        _openIncomingAdoptionRequests(
+          petId: pet.id,
+          petName: pet.name,
+          adoptionFee: pet.price,
+        );
+        return;
+      }
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => AdoptionFormScreen(
+            petId: pet.id,
+            ownerId: pet.ownerId,
+            petName: pet.name,
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (isOwnPet) {
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
           const SnackBar(
-            content: Text(
-              'Kuesioner pengajuan adopsi (T10–T11) sedang disiapkan Anggota 4.',
-            ),
+            content: Text('Anda tidak dapat membeli hewan milik Anda sendiri.'),
           ),
         );
       return;
     }
 
     _openCheckout(_toTransactionPetSummary(pet));
+  }
+
+  Future<void> _openIncomingAdoptionRequests({
+    required String petId,
+    required String petName,
+    required num adoptionFee,
+  }) async {
+    final catalogProvider = context.read<CatalogProvider>();
+    final myPetsProvider = context.read<MyPetsProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => IncomingRequestsScreen(
+          petId: petId,
+          petName: petName,
+          adoptionFee: adoptionFee,
+          onRequireEscrow: (_) {
+            messenger
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Adopsi berbiaya disetujui. Calon pengadopsi kini dapat menyelesaikan pembayaran via Rekber.',
+                  ),
+                ),
+              );
+          },
+        ),
+      ),
+    );
+
+    if (!mounted) return;
+    catalogProvider.loadPets();
+    myPetsProvider.loadMyPets();
   }
 
   Future<void> _openCheckout(TransactionPetSummary petSummary) async {
@@ -473,6 +533,12 @@ class _PetMeMainShellState extends State<_PetMeMainShell> {
               ? _ActivityHubScreen(
                   onCheckoutPet: (chatPet) =>
                       _openCheckout(_fromChatPetSummary(chatPet)),
+                  onOpenAdoptionRequests: (pet) =>
+                      _openIncomingAdoptionRequests(
+                        petId: pet.id,
+                        petName: pet.name,
+                        adoptionFee: pet.price,
+                      ),
                 )
               : _GuestLoginPrompt(
                   icon: Icons.forum_outlined,
@@ -540,19 +606,26 @@ class _PetMeMainShellState extends State<_PetMeMainShell> {
   }
 }
 
-/// Hub gabungan Anggota 5 (T12 Obrolan Real-Time & T13–T16 Pesanan Rekber).
+/// Hub gabungan Anggota 4 & 5:
+/// - T12: Obrolan Real-Time
+/// - T11: Pengajuan Adopsi Masuk (Owner)
+/// - T13–T16: Pesanan & Rekber 2 x 24 Jam
 class _ActivityHubScreen extends StatelessWidget {
-  const _ActivityHubScreen({this.onCheckoutPet});
+  const _ActivityHubScreen({
+    this.onCheckoutPet,
+    this.onOpenAdoptionRequests,
+  });
 
   final void Function(ChatPetSummary pet)? onCheckoutPet;
+  final void Function(MyPet pet)? onOpenAdoptionRequests;
 
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Obrolan & Rekber'),
+          title: const Text('Aktivitas & Transaksi'),
           bottom: const TabBar(
             tabs: [
               Tab(
@@ -560,8 +633,12 @@ class _ActivityHubScreen extends StatelessWidget {
                 text: 'Obrolan',
               ),
               Tab(
+                icon: Icon(Icons.assignment_ind_outlined, size: 18),
+                text: 'Adopsi',
+              ),
+              Tab(
                 icon: Icon(Icons.verified_user_outlined, size: 18),
-                text: 'Pesanan Rekber',
+                text: 'Rekber',
               ),
             ],
           ),
@@ -572,10 +649,142 @@ class _ActivityHubScreen extends StatelessWidget {
               showAppBar: false,
               onCheckoutPet: onCheckoutPet,
             ),
+            _OwnerAdoptionRequestsTab(
+              onOpenPetRequests: onOpenAdoptionRequests,
+            ),
             const TransactionListScreen(showAppBar: false),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _OwnerAdoptionRequestsTab extends StatelessWidget {
+  const _OwnerAdoptionRequestsTab({this.onOpenPetRequests});
+
+  final void Function(MyPet pet)? onOpenPetRequests;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final petMeColors = context.petMeColors;
+
+    return Consumer<MyPetsProvider>(
+      builder: (context, myPetsProvider, _) {
+        final adoptionPets = myPetsProvider.pets
+            .where((pet) => pet.isAdoption)
+            .toList(growable: false);
+
+        if (myPetsProvider.isLoading && adoptionPets.isEmpty) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        if (adoptionPets.isEmpty) {
+          return RefreshIndicator(
+            onRefresh: () => myPetsProvider.loadMyPets(),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(24),
+              children: [
+                const SizedBox(height: 36),
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(28),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 60,
+                              height: 60,
+                              decoration: BoxDecoration(
+                                color: petMeColors.adoptionBadgeBg,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.assignment_ind_outlined,
+                                color: petMeColors.adoptionBadgeFg,
+                                size: 28,
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'Belum Ada Listing Adopsi',
+                              style: textTheme.titleLarge,
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Tambahkan hewan bertipe ADOPSI di tab Hewan Saya untuk mulai menerima dan meninjau kuesioner pengajuan adopsi.',
+                              textAlign: TextAlign.center,
+                              style: textTheme.bodyMedium?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return RefreshIndicator(
+          onRefresh: () => myPetsProvider.loadMyPets(),
+          child: ListView.separated(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+            itemCount: adoptionPets.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
+            itemBuilder: (context, index) {
+              final pet = adoptionPets[index];
+              final feeLabel = pet.price <= 0
+                  ? 'Adopsi Gratis (Rp 0)'
+                  : 'Biaya Adopsi: ${CurrencyFormatter.formatRupiah(pet.price)}';
+
+              return Card(
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  leading: Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: petMeColors.adoptionBadgeBg,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      Icons.pets_rounded,
+                      color: petMeColors.adoptionBadgeFg,
+                    ),
+                  ),
+                  title: Text(
+                    pet.name,
+                    style: textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  subtitle: Text('$feeLabel • Status: ${pet.status}'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: onOpenPetRequests != null
+                      ? () => onOpenPetRequests!(pet)
+                      : null,
+                ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 }

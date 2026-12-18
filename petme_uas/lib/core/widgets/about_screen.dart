@@ -34,8 +34,8 @@ class AboutScreen extends StatelessWidget {
     ),
     _TeamMember(
       role: 'Anggota 2 • Catalog & Wishlist',
-      name: '[Isi Nama Anggota 2]',
-      nim: '[Isi NIM Anggota 2]',
+      name: 'I Kadek Very Andika',
+      nim: '2415051065',
     ),
     _TeamMember(
       role: 'Anggota 3 • My Pets & Upload',

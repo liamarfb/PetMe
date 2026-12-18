@@ -41,7 +41,7 @@ class AdoptionService {
       'pet_id': petId,
       'adopter_id': adopterId,
       'owner_id': ownerId,
-      'questionnaire': {
+      'questionnaire_answers': {
         'experience': experience.trim(),
         'housing_condition': housingCondition.trim(),
         'cost_commitment': costCommitment.trim(),

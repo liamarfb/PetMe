@@ -18,7 +18,7 @@ class AdoptionRequest {
   });
 
   factory AdoptionRequest.fromMap(Map<String, dynamic> map) {
-    final rawQ = map['questionnaire'];
+    final rawQ = map['questionnaire_answers'] ?? map['questionnaire'];
     return AdoptionRequest(
       id: map['id'] as String,
       petId: map['pet_id'] as String,
