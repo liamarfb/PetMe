@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../data/services/adoption_service.dart';
+import '../widgets/petme_adoption_theme.dart';
 
 class AdoptionFormScreen extends StatefulWidget {
   final String petId;
@@ -93,24 +94,26 @@ class _AdoptionFormScreenState extends State<AdoptionFormScreen> {
     }
   }
 
-  InputDecoration _decoration(BuildContext context, String label, String hint) {
-    final scheme = Theme.of(context).colorScheme;
+  InputDecoration _decoration(String label, String hint) {
     return InputDecoration(
       labelText: label,
       hintText: hint,
+      labelStyle: const TextStyle(color: PetMeAdoptionColors.textMuted),
+      hintStyle: const TextStyle(color: PetMeAdoptionColors.textMuted),
       filled: true,
-      fillColor: scheme.surfaceContainerLowest,
+      fillColor: PetMeAdoptionColors.surfaceWhite,
+      contentPadding: const EdgeInsets.all(14),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: scheme.outlineVariant),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: PetMeAdoptionColors.borderSoft),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: scheme.outlineVariant),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: PetMeAdoptionColors.borderSoft),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: scheme.primary, width: 1.5),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: PetMeAdoptionColors.brandOrange, width: 1.6),
       ),
     );
   }
@@ -125,35 +128,76 @@ class _AdoptionFormScreenState extends State<AdoptionFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
     return Scaffold(
-      appBar: AppBar(title: Text('Adopsi ${widget.petName}')),
+      backgroundColor: PetMeAdoptionColors.bgCream,
+      appBar: AppBar(
+        backgroundColor: PetMeAdoptionColors.bgCream,
+        surfaceTintColor: Colors.transparent,
+        title: Text(
+          'Form Adopsi • ${widget.petName}',
+          style: const TextStyle(
+            color: PetMeAdoptionColors.textDark,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
       body: _checking
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(
+              child: CircularProgressIndicator(color: PetMeAdoptionColors.brandOrange),
+            )
           : Padding(
               padding: const EdgeInsets.all(16),
               child: Form(
                 key: _formKey,
                 child: ListView(
                   children: [
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: PetMeAdoptionColors.brandOrange,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: const Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Kuesioner Screening Adopsi',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          SizedBox(height: 4),
+                          Text(
+                            'Isi jujur agar pemilik hewan yakin teman barunya aman.',
+                            style: TextStyle(color: Colors.white70, fontSize: 13),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
                     if (_alreadyApplied) ...[
-                      Card(
-                        color: scheme.secondaryContainer,
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Text(
-                            'Kamu sudah mengajukan adopsi untuk hewan ini.',
-                            style: TextStyle(color: scheme.onSecondaryContainer),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: PetMeAdoptionColors.softPeach,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: PetMeAdoptionColors.brandOrange),
+                        ),
+                        child: const Text(
+                          'Kamu sudah memiliki pengajuan aktif untuk hewan ini.',
+                          style: TextStyle(
+                            color: PetMeAdoptionColors.brandOrange,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 14),
                     ],
                     TextFormField(
                       controller: _experienceCtrl,
                       decoration: _decoration(
-                        context,
                         'Pengalaman merawat hewan',
                         'Contoh: pernah memelihara kucing 3 tahun',
                       ),
@@ -165,7 +209,6 @@ class _AdoptionFormScreenState extends State<AdoptionFormScreen> {
                     TextFormField(
                       controller: _housingCtrl,
                       decoration: _decoration(
-                        context,
                         'Kondisi tempat tinggal / kandang',
                         'Contoh: rumah berpagar, ada area indoor',
                       ),
@@ -177,7 +220,6 @@ class _AdoptionFormScreenState extends State<AdoptionFormScreen> {
                     TextFormField(
                       controller: _costCtrl,
                       decoration: _decoration(
-                        context,
                         'Komitmen biaya medis & pakan',
                         'Contoh: siap vaksin rutin & pakan harian',
                       ),
@@ -187,8 +229,19 @@ class _AdoptionFormScreenState extends State<AdoptionFormScreen> {
                     ),
                     const SizedBox(height: 20),
                     FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: PetMeAdoptionColors.brandOrange,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
                       onPressed: (_alreadyApplied || _submitting) ? null : _submit,
-                      child: Text(_submitting ? 'Mengirim...' : 'Kirim Pengajuan'),
+                      child: Text(
+                        _submitting ? 'Mengirim...' : 'Kirim Pengajuan',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
                     ),
                   ],
                 ),
