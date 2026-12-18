@@ -11,11 +11,12 @@ import 'wishlist_repository.dart';
 /// RLS `wishlists_*_own` memastikan pengguna hanya bisa melihat, menambah,
 /// dan menghapus favorit miliknya sendiri (user_id = auth.uid()).
 class SupabaseWishlistRepository implements WishlistRepository {
-  SupabaseWishlistRepository({SupabaseClient? client}) : _client = client;
+  SupabaseWishlistRepository({this.client});
 
-  final SupabaseClient? _client;
+  /// Klien Supabase untuk tes; kosong = pakai klien utama aplikasi.
+  final SupabaseClient? client;
 
-  SupabaseClient get _db => _client ?? SupabaseConfig.client;
+  SupabaseClient get _db => client ?? SupabaseConfig.client;
 
   String _userId() {
     final user = _db.auth.currentUser;

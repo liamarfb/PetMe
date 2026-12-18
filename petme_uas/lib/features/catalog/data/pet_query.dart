@@ -72,10 +72,10 @@ class PetQuery {
           (identical(category, _unset) ? this.categories : const <String>{}),
       minPrice: identical(minPrice, _unset)
           ? this.minPrice
-          : minPrice as double?,
+          : (minPrice as num?)?.toDouble(),
       maxPrice: identical(maxPrice, _unset)
           ? this.maxPrice
-          : maxPrice as double?,
+          : (maxPrice as num?)?.toDouble(),
       province: identical(province, _unset)
           ? this.province
           : province as String?,
