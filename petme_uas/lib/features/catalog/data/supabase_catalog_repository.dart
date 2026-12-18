@@ -9,11 +9,12 @@ import 'pet_query.dart';
 ///
 /// RLS `pets_select_all` membolehkan semua orang (termasuk Guest) membaca.
 class SupabaseCatalogRepository implements CatalogRepository {
-  SupabaseCatalogRepository({SupabaseClient? client}) : _client = client;
+  SupabaseCatalogRepository({this.client});
 
-  final SupabaseClient? _client;
+  /// Klien Supabase untuk tes; kosong = pakai klien utama aplikasi.
+  final SupabaseClient? client;
 
-  SupabaseClient get _db => _client ?? SupabaseConfig.client;
+  SupabaseClient get _db => client ?? SupabaseConfig.client;
 
   @override
   Future<List<Pet>> fetchPets(PetQuery query) async {

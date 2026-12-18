@@ -13,11 +13,12 @@ import 'pet_model.dart';
 ///   diunggah ke Supabase Storage lewat form Hewan Saya (Anggota 3).
 /// - Hanya dipanggil dari panel uji preview, tidak ada di aplikasi utama.
 class CatalogSeeder {
-  CatalogSeeder({SupabaseClient? client}) : _client = client;
+  CatalogSeeder({this.client});
 
-  final SupabaseClient? _client;
+  /// Klien Supabase untuk tes; kosong = pakai klien utama aplikasi.
+  final SupabaseClient? client;
 
-  SupabaseClient get _db => _client ?? SupabaseConfig.client;
+  SupabaseClient get _db => client ?? SupabaseConfig.client;
 
   /// Mengembalikan jumlah hewan yang dimasukkan.
   /// Hewan dengan nama yang sudah ada milik akun ini dilewati (tidak dobel).

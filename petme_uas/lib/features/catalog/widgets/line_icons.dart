@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Ikon garis hewan (gaya Lucide, sama seperti desain kanvas), digambar langsung
 /// oleh Flutter tanpa package dan tanpa file gambar.
