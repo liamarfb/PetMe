@@ -1,12 +1,15 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:petme_uas/features/my_pets/data/models/my_pet.dart';
 import 'package:petme_uas/features/my_pets/data/my_pets_repository.dart';
+import 'package:petme_uas/features/my_pets/data/pet_image_service.dart';
 import 'package:petme_uas/features/my_pets/presentation/providers/my_pets_provider.dart';
 import 'package:petme_uas/features/my_pets/presentation/screens/my_pets_screen.dart';
 import 'package:petme_uas/features/my_pets/presentation/screens/pet_form_screen.dart';
@@ -16,11 +19,20 @@ class FakeMyPetsRepository implements BaseMyPetsRepository {
     List<MyPet>? initialPets,
     this.fetchError,
     this.deleteError,
-  }) : _pets = List<MyPet>.from(initialPets ?? const []);
+    this.saveError,
+    this.uploadError,
+    BasePetImageService? imageService,
+  })  : _pets = List<MyPet>.from(initialPets ?? const []),
+        _imageService = imageService;
 
   final List<MyPet> _pets;
+  final BasePetImageService? _imageService;
   Object? fetchError;
   Object? deleteError;
+  Object? saveError;
+  Object? uploadError;
+  PetSaveInput? lastSavedInput;
+  String? lastUpdatedPetId;
 
   @override
   Future<List<MyPet>> fetchMyPets() async {
@@ -36,6 +48,127 @@ class FakeMyPetsRepository implements BaseMyPetsRepository {
       throw deleteError!;
     }
     _pets.removeWhere((pet) => pet.id == petId);
+  }
+
+  @override
+  Future<List<String>> uploadPetImages(List<XFile> files) async {
+    if (uploadError != null) {
+      throw uploadError!;
+    }
+    if (_imageService != null) {
+      return _imageService.uploadPetImages(ownerId: 'user-a', files: files);
+    }
+    return [
+      for (var i = 0; i < files.length; i++)
+        'https://example.supabase.co/storage/v1/object/public/pet-images/user-a/photo_$i.jpg',
+    ];
+  }
+
+  @override
+  Future<MyPet> createPet(PetSaveInput input) async {
+    lastSavedInput = input;
+    final uploadedUrls = await uploadPetImages(input.newImageFiles);
+    if (saveError != null) {
+      if (_imageService != null) {
+        await _imageService.deleteUploadedImagesByUrls(
+          ownerId: 'user-a',
+          urls: uploadedUrls,
+        );
+      }
+      throw saveError!;
+    }
+    final created = MyPet(
+      id: 'pet-created-${_pets.length + 1}',
+      ownerId: 'user-a',
+      name: input.name,
+      category: input.category,
+      breed: input.breed,
+      listingType: input.listingType,
+      price: input.price,
+      status: 'available',
+      description: input.description,
+      medicalInfo: input.medicalInfo,
+      isVaccinated: input.isVaccinated,
+      province: input.province,
+      city: input.city,
+      images: uploadedUrls,
+    );
+    _pets.insert(0, created);
+    return created;
+  }
+
+  @override
+  Future<MyPet> updatePet(String petId, PetSaveInput input) async {
+    lastUpdatedPetId = petId;
+    lastSavedInput = input;
+    final uploadedUrls = await uploadPetImages(input.newImageFiles);
+    if (saveError != null) {
+      if (_imageService != null) {
+        await _imageService.deleteUploadedImagesByUrls(
+          ownerId: 'user-a',
+          urls: uploadedUrls,
+        );
+      }
+      throw saveError!;
+    }
+    final mergedImages = [...input.retainedImageUrls, ...uploadedUrls];
+    final updated = MyPet(
+      id: petId,
+      ownerId: 'user-a',
+      name: input.name,
+      category: input.category,
+      breed: input.breed,
+      listingType: input.listingType,
+      price: input.price,
+      status: input.status ?? 'available',
+      description: input.description,
+      medicalInfo: input.medicalInfo,
+      isVaccinated: input.isVaccinated,
+      province: input.province,
+      city: input.city,
+      images: mergedImages,
+    );
+    final index = _pets.indexWhere((pet) => pet.id == petId);
+    if (index != -1) {
+      _pets[index] = updated;
+    }
+    return updated;
+  }
+}
+
+class FakePetImageService implements BasePetImageService {
+  FakePetImageService({
+    this.uploadError,
+    this.uploadedUrlsResult,
+  });
+
+  Object? uploadError;
+  List<String>? uploadedUrlsResult;
+  final List<String> cleanedUpUrls = [];
+
+  @override
+  Future<List<String>> uploadPetImages({
+    required String ownerId,
+    required List<XFile> files,
+  }) async {
+    if (uploadError != null) {
+      throw uploadError!;
+    }
+    if (uploadedUrlsResult != null) {
+      return uploadedUrlsResult!;
+    }
+    return [
+      for (var i = 0; i < files.length; i++)
+        'https://example.supabase.co/storage/v1/object/public/pet-images/$ownerId/new_$i.jpg',
+    ];
+  }
+
+  @override
+  Future<void> deleteUploadedImagesByUrls({
+    required String ownerId,
+    required List<String> urls,
+  }) async {
+    cleanedUpUrls.addAll(urls);
   }
 }
 
@@ -369,6 +502,246 @@ void main() {
 
       expect(find.text('Kota Denpasar'), findsNothing);
       expect(find.text('Pilih kota / kabupaten'), findsOneWidget);
+    });
+  });
+
+  group('PetImageService & T08-B (Compression, Upload, Cleanup)', () {
+    test('compressToMax2Mb compresses progressively until <= 2 MB', () async {
+      var callCount = 0;
+      final service = PetImageService(
+        compressFn: (path, {required quality, required minWidth, required minHeight}) async {
+          callCount++;
+          if (callCount == 1) {
+            return Uint8List(3 * 1024 * 1024); // 3 MB -> too large
+          }
+          return Uint8List(1024 * 1024); // 1 MB -> valid
+        },
+      );
+
+      final result = await service.compressToMax2Mb(XFile('/tmp/sample.jpg'));
+      expect(callCount, 2);
+      expect(result.lengthInBytes, lessThanOrEqualTo(PetImageService.maxFileSizeBytes));
+    });
+
+    test('compressToMax2Mb rejects file still exceeding 2 MB', () async {
+      final service = PetImageService(
+        compressFn: (path, {required quality, required minWidth, required minHeight}) async {
+          return Uint8List(3 * 1024 * 1024); // Always > 2 MB
+        },
+      );
+
+      expect(
+        () => service.compressToMax2Mb(XFile('/tmp/huge.jpg', name: 'huge.jpg')),
+        throwsA(isA<PetImageException>()),
+      );
+    });
+
+    test('createPet uploads images and returns pet with public URLs', () async {
+      final repo = FakeMyPetsRepository(imageService: FakePetImageService());
+      final provider = MyPetsProvider(repo);
+
+      final ok = await provider.savePet(
+        input: PetSaveInput(
+          name: 'Mochi',
+          category: 'Kucing',
+          listingType: 'adoption',
+          price: 0,
+          isVaccinated: true,
+          province: 'Bali',
+          city: 'Denpasar',
+          newImageFiles: [XFile('/tmp/a.jpg'), XFile('/tmp/b.jpg')],
+        ),
+      );
+
+      expect(ok, isTrue);
+      expect(provider.isSaving, isFalse);
+      expect(provider.pets.first.images.length, 2);
+      expect(
+        provider.pets.first.images.first,
+        contains('/pet-images/user-a/'),
+      );
+    });
+
+    test('upload failure is handled cleanly in MyPetsProvider', () async {
+      final repo = FakeMyPetsRepository(
+        imageService: FakePetImageService(
+          uploadError: const PetImageException('Gagal mengunggah foto.'),
+        ),
+      );
+      final provider = MyPetsProvider(repo);
+
+      final ok = await provider.savePet(
+        input: PetSaveInput(
+          name: 'Mochi',
+          category: 'Kucing',
+          listingType: 'adoption',
+          price: 0,
+          isVaccinated: false,
+          province: 'Bali',
+          city: 'Denpasar',
+          newImageFiles: [XFile('/tmp/a.jpg')],
+        ),
+      );
+
+      expect(ok, isFalse);
+      expect(provider.isSaving, isFalse);
+      expect(provider.errorMessage, 'Gagal mengunggah foto.');
+    });
+
+    test('database failure after upload triggers best-effort cleanup', () async {
+      final fakeImageService = FakePetImageService();
+      final repo = FakeMyPetsRepository(
+        imageService: fakeImageService,
+        saveError: const PostgrestException(message: 'DB insert failed'),
+      );
+      final provider = MyPetsProvider(repo);
+
+      final ok = await provider.savePet(
+        input: PetSaveInput(
+          name: 'Mochi',
+          category: 'Kucing',
+          listingType: 'adoption',
+          price: 0,
+          isVaccinated: false,
+          province: 'Bali',
+          city: 'Denpasar',
+          newImageFiles: [XFile('/tmp/a.jpg')],
+        ),
+      );
+
+      expect(ok, isFalse);
+      expect(fakeImageService.cleanedUpUrls.length, 1);
+      expect(provider.errorMessage, contains('DB insert failed'));
+    });
+
+    test('updatePet retains existing images and appends new uploaded URLs',
+        () async {
+      final initial = _samplePet(id: 'pet-1', name: 'Mochi').copyWith(
+        images: const ['https://example.com/old-1.jpg'],
+      );
+      final repo = FakeMyPetsRepository(
+        initialPets: [initial],
+        imageService: FakePetImageService(),
+      );
+      final provider = MyPetsProvider(repo);
+      await provider.loadMyPets();
+
+      final ok = await provider.savePet(
+        petId: 'pet-1',
+        input: PetSaveInput(
+          name: 'Mochi Updated',
+          category: 'Kucing',
+          listingType: 'adoption',
+          price: 0,
+          status: 'available',
+          isVaccinated: true,
+          province: 'Bali',
+          city: 'Denpasar',
+          retainedImageUrls: const ['https://example.com/old-1.jpg'],
+          newImageFiles: [XFile('/tmp/new.jpg')],
+        ),
+      );
+
+      expect(ok, isTrue);
+      expect(provider.pets.first.images, [
+        'https://example.com/old-1.jpg',
+        'https://example.supabase.co/storage/v1/object/public/pet-images/user-a/new_0.jpg',
+      ]);
+    });
+  });
+
+  group('PetFormScreen Multi-Image (T08-B)', () {
+    testWidgets('picks multiple images, previews them, and removes new image',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PetFormScreen(
+            onPickImages: () async => [
+              XFile('/tmp/pic1.jpg', name: 'pic1.jpg'),
+              XFile('/tmp/pic2.jpg', name: 'pic2.jpg'),
+            ],
+          ),
+        ),
+      );
+
+      await tester.ensureVisible(
+        find.byKey(const Key('pet_form_pick_images_button')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('pet_form_pick_images_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('2 foto'), findsOneWidget);
+      expect(find.byKey(const ValueKey('new_photo_0')), findsOneWidget);
+      expect(find.byKey(const ValueKey('new_photo_1')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('remove_new_photo_0')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('1 foto'), findsOneWidget);
+    });
+
+    testWidgets(
+        'edit mode displays initial images, allows removing old image and adding new image',
+        (tester) async {
+      PetFormData? submitted;
+      final pet = MyPet(
+        id: 'pet-edit-img',
+        ownerId: 'user-a',
+        name: 'Bobo',
+        category: 'Anjing',
+        listingType: 'sale',
+        price: 1500000,
+        status: 'available',
+        isVaccinated: true,
+        province: 'Jawa Barat',
+        city: 'Kota Bandung',
+        images: const [
+          'https://example.com/old1.jpg',
+          'https://example.com/old2.jpg',
+        ],
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PetFormScreen(
+            initialPet: pet,
+            onPickImages: () async => [
+              XFile('/tmp/new1.jpg', name: 'new1.jpg'),
+            ],
+            onSubmit: (data) => submitted = data,
+          ),
+        ),
+      );
+
+      expect(find.text('2 foto'), findsOneWidget);
+      expect(find.byKey(const ValueKey('retained_photo_0')), findsOneWidget);
+      expect(find.byKey(const ValueKey('retained_photo_1')), findsOneWidget);
+
+      await tester.ensureVisible(
+        find.byKey(const Key('remove_retained_photo_0')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('remove_retained_photo_0')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('1 foto'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('pet_form_pick_images_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('2 foto'), findsOneWidget);
+
+      await tester.ensureVisible(
+        find.byKey(const Key('pet_form_submit_button')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('pet_form_submit_button')));
+      await tester.pumpAndSettle();
+
+      expect(submitted, isNotNull);
+      expect(submitted!.retainedImageUrls, ['https://example.com/old2.jpg']);
+      expect(submitted!.newImageFiles.length, 1);
     });
   });
 }

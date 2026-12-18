@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/constants/indonesia_regions.dart';
 import '../../data/models/my_pet.dart';
+import '../widgets/pet_image_picker_section.dart';
 
 /// Data hasil pengisian form tambah/edit hewan yang sesuai dengan kolom tabel `pets`.
 class PetFormData {
@@ -18,6 +22,8 @@ class PetFormData {
     required this.province,
     required this.city,
     this.status,
+    this.retainedImageUrls = const [],
+    this.newImageFiles = const [],
   });
 
   final String name;
@@ -31,6 +37,8 @@ class PetFormData {
   final String province;
   final String city;
   final String? status; // 'available' | 'reserved' | 'adopted' | 'sold'
+  final List<String> retainedImageUrls;
+  final List<XFile> newImageFiles;
 }
 
 /// Form tambah dan edit hewan peliharaan (T08-A).
@@ -42,10 +50,14 @@ class PetFormScreen extends StatefulWidget {
     super.key,
     this.initialPet,
     this.onSubmit,
+    this.onPickImages,
+    this.isSubmitting = false,
   });
 
   final MyPet? initialPet;
-  final ValueChanged<PetFormData>? onSubmit;
+  final FutureOr<void> Function(PetFormData)? onSubmit;
+  final Future<List<XFile>> Function()? onPickImages;
+  final bool isSubmitting;
 
   bool get isEditMode => initialPet != null;
 
@@ -96,6 +108,8 @@ class _PetFormScreenState extends State<PetFormScreen> {
   String? _selectedProvince;
   String? _selectedCity;
   late String _selectedStatus;
+  late List<String> _retainedImageUrls;
+  final List<XFile> _newImageFiles = [];
 
   @override
   void initState() {
@@ -133,6 +147,8 @@ class _PetFormScreenState extends State<PetFormScreen> {
     _selectedStatus = _statusLabels.containsKey(initialStatus)
         ? initialStatus
         : 'available';
+
+    _retainedImageUrls = List<String>.from(pet?.images ?? const []);
   }
 
   String _formatInitialPrice(double price) {
@@ -196,7 +212,41 @@ class _PetFormScreenState extends State<PetFormScreen> {
     return null;
   }
 
-  void _handleSubmit() {
+  Future<void> _handlePickImages() async {
+    try {
+      final picked = widget.onPickImages != null
+          ? await widget.onPickImages!()
+          : await ImagePicker().pickMultiImage();
+      if (!mounted || picked.isEmpty) return;
+      setState(() {
+        _newImageFiles.addAll(picked);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Gagal memilih foto. Silakan coba lagi.'),
+          backgroundColor: _textPrimary,
+        ),
+      );
+    }
+  }
+
+  void _handleRemoveRetainedImage(int index) {
+    if (index < 0 || index >= _retainedImageUrls.length) return;
+    setState(() {
+      _retainedImageUrls.removeAt(index);
+    });
+  }
+
+  void _handleRemoveNewImage(int index) {
+    if (index < 0 || index >= _newImageFiles.length) return;
+    setState(() {
+      _newImageFiles.removeAt(index);
+    });
+  }
+
+  Future<void> _handleSubmit() async {
     final form = _formKey.currentState;
     if (form == null || !form.validate()) {
       return;
@@ -221,9 +271,11 @@ class _PetFormScreenState extends State<PetFormScreen> {
       province: _selectedProvince!,
       city: _selectedCity!,
       status: widget.isEditMode ? _selectedStatus : null,
+      retainedImageUrls: List<String>.unmodifiable(_retainedImageUrls),
+      newImageFiles: List<XFile>.unmodifiable(_newImageFiles),
     );
 
-    widget.onSubmit?.call(data);
+    await widget.onSubmit?.call(data);
   }
 
   InputDecoration _inputDecoration({
@@ -533,12 +585,21 @@ class _PetFormScreenState extends State<PetFormScreen> {
                 ),
               ],
             ),
+            const SizedBox(height: 16),
+            PetImagePickerSection(
+              retainedImageUrls: _retainedImageUrls,
+              newImages: _newImageFiles,
+              onPickImages: _handlePickImages,
+              onRemoveRetainedImage: _handleRemoveRetainedImage,
+              onRemoveNewImage: _handleRemoveNewImage,
+              isEnabled: !widget.isSubmitting,
+            ),
             const SizedBox(height: 24),
             SizedBox(
               height: 50,
               child: ElevatedButton(
                 key: const Key('pet_form_submit_button'),
-                onPressed: _handleSubmit,
+                onPressed: widget.isSubmitting ? null : _handleSubmit,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _primaryTerracotta,
                   foregroundColor: _surfaceWhite,
