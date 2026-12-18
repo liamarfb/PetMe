@@ -25,7 +25,7 @@ abstract class BaseAuthRepository {
 
 /// Implementasi autentikasi menggunakan Supabase Auth melalui [SupabaseConfig].
 class AuthRepository implements BaseAuthRepository {
-  AuthRepository({SupabaseClient? client}) : _client = client;
+  AuthRepository({SupabaseClient? supabaseClient}) : _client = supabaseClient;
 
   final SupabaseClient? _client;
 
