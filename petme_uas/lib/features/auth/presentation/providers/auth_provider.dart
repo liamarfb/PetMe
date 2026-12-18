@@ -211,8 +211,11 @@ class AuthProvider extends ChangeNotifier {
     if (msg.contains('email not confirmed')) {
       return 'Email belum diverifikasi. Silakan periksa kotak masuk Anda.';
     }
-    if (msg.contains('network') || msg.contains('socket')) {
-      return 'Tidak ada koneksi internet. Periksa jaringan Anda lalu coba lagi.';
+    if (msg.contains('network') ||
+        msg.contains('socket') ||
+        msg.contains('failed to fetch') ||
+        msg.contains('clientexception')) {
+      return 'Tidak dapat terhubung ke server Supabase. Periksa koneksi internet Anda lalu coba lagi.';
     }
     return e.message.isNotEmpty
         ? e.message
@@ -223,6 +226,7 @@ class AuthProvider extends ChangeNotifier {
     final text = error.toString().toLowerCase();
     if (text.contains('socketexception') ||
         text.contains('failed host lookup') ||
+        text.contains('failed to fetch') ||
         text.contains('clientexception') ||
         text.contains('network') ||
         text.contains('connection refused') ||

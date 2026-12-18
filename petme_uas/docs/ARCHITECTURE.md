@@ -37,14 +37,14 @@ Untuk mencegah konflik *merge* di GitHub, setiap anggota bekerja di *branch* fit
 
 ## 3. Rencana Tabel Database & Relasi (7 Tabel Inti)
 
-Seluruh nominal harga dan saldo menggunakan tipe `NUMERIC(12, 2)`. Semua tabel wajib mengaktifkan **Row Level Security (RLS)**.
+Seluruh nominal harga dan saldo menggunakan tipe `NUMERIC(14, 2)`. Semua tabel wajib mengaktifkan **Row Level Security (RLS)**.
 
 | Tabel | Relasi & Kolom Kunci | Keterangan & Aturan RLS |
 | :--- | :--- | :--- |
-| **`profiles`** | `id` (PK, FK $\to$ `auth.users`), `full_name`, `phone`, `province`, `city`, `bank_info`, `wallet_balance` | Dibuat otomatis via trigger saat Register. Hanya pemilik akun yang bisa mengedit profilnya; `phone` dilindungi privasinya. |
+| **`profiles`** | `id` (PK, FK $\to$ `auth.users`), `full_name`, `phone`, `province`, `city`, `bank_name`, `bank_account_number`, `bank_account_name`, `wallet_balance` | Dibuat otomatis via trigger saat Register. Hanya pemilik akun yang bisa mengedit profilnya; `phone` dilindungi privasinya dan `wallet_balance` read-only bagi klien (dilindungi trigger backend). |
 | **`pets`** | `id` (PK), `owner_id` (FK $\to$ `profiles`), `name`, `category`, `listing_type` (`adoption`/`sale`), `price`, `province`, `city`, `status` (`available`/`reserved`/`adopted`/`sold`), `images` | Publik/Guest boleh membaca (`SELECT`) data `available`. Hanya `owner_id` yang boleh `INSERT`, `UPDATE`, `DELETE`. |
 | **`adoption_requests`** | `id` (PK), `pet_id` (FK $\to$ `pets`), `adopter_id` (FK $\to$ `profiles`), `owner_id` (FK), `questionnaire_answers` (JSONB), `status` (`pending`/`approved`/`rejected`) | Hanya `adopter_id` dan `owner_id` terkait yang dapat membaca jawaban kuesioner. |
-| **`transactions`** | `id` (PK), `pet_id` (FK), `buyer_id` (FK), `seller_id` (FK), `amount`, `payment_method`, `status` (`pending`/`escrow_held`/`delivered`/`completed`/`disputed`), `delivered_at` | Hanya `buyer_id` dan `seller_id` yang boleh melihat/memproses transaksi miliknya. Auto-selesai $2 \times 24$ jam setelah `delivered_at`. |
+| **`transactions`** | `id` (PK), `pet_id` (FK), `buyer_id` (FK), `seller_id` (FK), `amount`, `payment_method`, `status` (`pending`/`escrow_held`/`delivered`/`completed`/`disputed`/`refunded`), `delivered_at`, `auto_release_at` | Hanya `buyer_id` dan `seller_id` yang boleh melihat/memproses transaksi miliknya. Auto-selesai $2 \times 24$ jam setelah `delivered_at` (`auto_release_at`). |
 | **`chat_rooms`** | `id` (PK), `pet_id` (FK), `buyer_id` (FK), `seller_id` (FK), `created_at` | Hanya peserta (`buyer_id` atau `seller_id`) yang dapat mengakses ruang chat. |
 | **`messages`** | `id` (PK), `room_id` (FK $\to$ `chat_rooms`), `sender_id` (FK), `content`, `created_at` | Menggunakan Supabase Realtime; hanya peserta `room_id` yang boleh `SELECT` dan `INSERT`. |
 | **`wishlists`** | `id` (PK), `user_id` (FK $\to$ `profiles`), `pet_id` (FK $\to$ `pets`) | Unik per `(user_id, pet_id)`. Hanya pemilik `user_id` yang dapat mengelola wishlist-nya. |
@@ -60,8 +60,11 @@ Kunci API Supabase **tidak boleh** ditulis (*hardcode*) di dalam kode atau di-co
 ```dart
 // lib/core/config/supabase_config.dart
 class SupabaseConfig {
-  static const String url = String.fromEnvironment('SUPABASE_URL');
-  static const String anonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+  static const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+  static const String supabasePublishableKey =
+      String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+  static const String supabaseAnonKey =
+      String.fromEnvironment('SUPABASE_ANON_KEY');
 }
 ```
 
@@ -69,7 +72,7 @@ class SupabaseConfig {
 ```bash
 flutter run \
   --dart-define=SUPABASE_URL=https://xxxx.supabase.co \
-  --dart-define=SUPABASE_ANON_KEY=isi_anon_key_kamu_di_sini
+  --dart-define=SUPABASE_PUBLISHABLE_KEY=isi_publishable_key_kamu_di_sini
 ```
 
 ---
