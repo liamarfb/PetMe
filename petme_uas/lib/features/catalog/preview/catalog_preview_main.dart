@@ -34,7 +34,7 @@ Future<void> main() async {
   await loadPetMeFonts(); // Poppins, tanpa pubspec/package
   final useSupabase = SupabaseConfig.supabaseUrl.isNotEmpty;
   // Cek cepat di terminal: key yang benar-benar terbaca aplikasi (tanpa menampilkan semuanya).
-  final key = SupabaseConfig.supabaseAnonKey;
+  final key = SupabaseConfig.activePublishableKey;
   debugPrint('[PetMe] URL: "${SupabaseConfig.supabaseUrl}"');
   debugPrint('[PetMe] KEY: ${key.length} huruf, awal "${key.length > 18 ? key.substring(0, 18) : key}", '
       'akhir "${key.length > 4 ? key.substring(key.length - 4) : ''}"');
