@@ -194,6 +194,7 @@ class ProfileProvider extends ChangeNotifier {
     final text = error.toString().toLowerCase();
     if (text.contains('socketexception') ||
         text.contains('failed host lookup') ||
+        text.contains('failed to fetch') ||
         text.contains('clientexception') ||
         text.contains('network') ||
         text.contains('connection refused') ||
