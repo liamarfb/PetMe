@@ -196,7 +196,7 @@ class _HomeCatalogScreenState extends State<HomeCatalogScreen> {
                   highlight: 'teman baru',
                   highlightColor: p.accentStrong,
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontSize: 26,
+                    fontSize: 23,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.6,
                   ),
@@ -261,7 +261,7 @@ class _HomeCatalogScreenState extends State<HomeCatalogScreen> {
                   searching ? 'Hasil untuk "${query.keyword.trim()}"' : 'Hewan tersedia',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 18),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 16),
                 ),
               ),
               if (_catalog.status == LoadStatus.loaded && _catalog.pets.isNotEmpty)

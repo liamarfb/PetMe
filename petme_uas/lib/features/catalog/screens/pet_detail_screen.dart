@@ -127,7 +127,7 @@ class PetDetailScreen extends StatelessWidget {
                           Text(
                             pet.name,
                             style: TextStyle(
-                              fontSize: 28,
+                              fontSize: 24,
                               fontWeight: FontWeight.w600,
                               letterSpacing: -0.4,
                               color: p.ink,
@@ -392,7 +392,7 @@ class _BottomBar extends StatelessWidget {
               ),
               Text(
                 priceLabel(pet),
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: p.ink),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: p.ink),
               ),
             ],
           ),

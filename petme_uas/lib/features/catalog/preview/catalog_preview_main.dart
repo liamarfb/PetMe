@@ -16,6 +16,7 @@ import '../screens/home_catalog_screen.dart';
 import '../widgets/petme_fonts.dart';
 import 'petme_preview_theme.dart';
 import 'preview_login_screen.dart';
+import 'wishlist_rls_check.dart';
 
 /// PREVIEW modul katalog (Anggota 2), pakai data contoh tanpa Supabase.
 ///
@@ -32,6 +33,11 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await loadPetMeFonts(); // Poppins, tanpa pubspec/package
   final useSupabase = SupabaseConfig.supabaseUrl.isNotEmpty;
+  // Cek cepat di terminal: key yang benar-benar terbaca aplikasi (tanpa menampilkan semuanya).
+  final key = SupabaseConfig.supabaseAnonKey;
+  debugPrint('[PetMe] URL: "${SupabaseConfig.supabaseUrl}"');
+  debugPrint('[PetMe] KEY: ${key.length} huruf, awal "${key.length > 18 ? key.substring(0, 18) : key}", '
+      'akhir "${key.length > 4 ? key.substring(key.length - 4) : ''}"');
   if (useSupabase) {
     await SupabaseConfig.initialize();
   }
@@ -83,6 +89,7 @@ class _CatalogPreviewAppState extends State<CatalogPreviewApp> {
     _userName.value = name;
     _showLogin.value = false;
     _wishlist.loadFavorites();
+    _autoSeedIfEmpty();
     return null;
   }
 
@@ -102,11 +109,26 @@ class _CatalogPreviewAppState extends State<CatalogPreviewApp> {
       _userName.value = name.split(' ').first;
       _showLogin.value = false;
       _wishlist.loadFavorites();
+      _autoSeedIfEmpty();
       return null;
     } on AuthException catch (error) {
       return error.message;
     } catch (_) {
       return 'Tidak bisa mendaftar. Cek koneksi internetmu.';
+    }
+  }
+
+  /// Kalau tabel `pets` masih kosong, langsung isi 16 hewan contoh setelah masuk.
+  /// Kalau sudah ada isinya (misalnya akun kedua masuk), tidak dobel.
+  Future<void> _autoSeedIfEmpty() async {
+    if (!widget.useSupabase) return;
+    try {
+      final any = await Supabase.instance.client.from('pets').select('id').limit(1);
+      if (any.isNotEmpty) return;
+      final count = await CatalogSeeder().seedSamplePets();
+      if (count > 0) _catalog.loadPets();
+    } catch (_) {
+      // Diam saja: tombol "Isi 16 hewan contoh" di tab Profil tetap bisa dipakai.
     }
   }
 
@@ -511,6 +533,17 @@ class _DemoPanelState extends State<_DemoPanel> {
                     label: Text('Keluar dari akun $name'),
                   ),
           ),
+          if (widget.useSupabase) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final ran = await showWishlistRlsCheck(context);
+                if (ran) await widget.onLogout();
+              },
+              icon: const Icon(Icons.verified_user_outlined),
+              label: const Text('Tes favorit 2 akun (RLS)'),
+            ),
+          ],
           const SizedBox(height: 20),
           Text('Tema', style: textTheme.titleSmall),
           const SizedBox(height: 8),

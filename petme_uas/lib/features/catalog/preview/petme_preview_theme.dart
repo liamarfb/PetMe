@@ -172,14 +172,21 @@ ThemeData buildPetMeTheme(Brightness brightness) {
     outlineVariant: p.line,
   );
   final base = ThemeData(useMaterial3: true, colorScheme: scheme, fontFamily: petMeFontFamily);
-  final text = base.textTheme.apply(bodyColor: p.ink, displayColor: p.ink);
+  // Poppins tampak lebih besar dari Roboto di ukuran sama, jadi semua teks dikecilkan sedikit.
+  final text = _shrinkText(
+    // Ukuran bawaan Material 3 digabung dulu, karena textTheme dasar belum punya ukuran.
+    Typography.englishLike2021
+        .merge(base.textTheme)
+        .apply(bodyColor: p.ink, displayColor: p.ink, fontFamily: petMeFontFamily),
+    0.93,
+  );
 
   return base.copyWith(
     scaffoldBackgroundColor: p.bg,
     extensions: [p],
     textTheme: text.copyWith(
       headlineSmall: text.headlineSmall?.copyWith(
-        fontSize: 24,
+        fontSize: 21,
         fontWeight: FontWeight.w600,
         height: 1.2,
         letterSpacing: -0.4,
@@ -192,15 +199,28 @@ ThemeData buildPetMeTheme(Brightness brightness) {
       style: FilledButton.styleFrom(
         backgroundColor: p.accentStrong,
         foregroundColor: Colors.white,
-        minimumSize: const Size(64, 56),
+        minimumSize: const Size(64, 50),
         shape: const StadiumBorder(),
-        textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(
+          fontFamily: petMeFontFamily,
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: p.accentDark,
-        textStyle: const TextStyle(fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(fontFamily: petMeFontFamily, fontWeight: FontWeight.w600),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        textStyle: const TextStyle(
+          fontFamily: petMeFontFamily,
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
@@ -224,6 +244,7 @@ ThemeData buildPetMeTheme(Brightness brightness) {
       behavior: SnackBarBehavior.floating,
       backgroundColor: brightness == Brightness.light ? p.ink : p.card,
       contentTextStyle: TextStyle(
+        fontFamily: petMeFontFamily,
         color: brightness == Brightness.light ? Colors.white : p.ink,
         fontSize: 13,
       ),
@@ -238,5 +259,32 @@ ThemeData buildPetMeTheme(Brightness brightness) {
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
     ),
+  );
+}
+
+
+/// Mengecilkan setiap gaya teks yang punya ukuran (gaya tanpa ukuran dibiarkan).
+TextTheme _shrinkText(TextTheme t, double factor) {
+  TextStyle? shrink(TextStyle? style) {
+    final size = style?.fontSize;
+    return size == null ? style : style!.copyWith(fontSize: size * factor);
+  }
+
+  return t.copyWith(
+    displayLarge: shrink(t.displayLarge),
+    displayMedium: shrink(t.displayMedium),
+    displaySmall: shrink(t.displaySmall),
+    headlineLarge: shrink(t.headlineLarge),
+    headlineMedium: shrink(t.headlineMedium),
+    headlineSmall: shrink(t.headlineSmall),
+    titleLarge: shrink(t.titleLarge),
+    titleMedium: shrink(t.titleMedium),
+    titleSmall: shrink(t.titleSmall),
+    bodyLarge: shrink(t.bodyLarge),
+    bodyMedium: shrink(t.bodyMedium),
+    bodySmall: shrink(t.bodySmall),
+    labelLarge: shrink(t.labelLarge),
+    labelMedium: shrink(t.labelMedium),
+    labelSmall: shrink(t.labelSmall),
   );
 }

@@ -95,7 +95,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                     children: [
                       Text(
                         'Favorit saya',
-                        style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontSize: 26),
+                        style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontSize: 23),
                       ),
                       const SizedBox(height: 2),
                       Text(
