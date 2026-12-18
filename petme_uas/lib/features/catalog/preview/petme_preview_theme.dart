@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/petme_fonts.dart';
+
 /// Palet warna modul katalog (desain 8C, palet Very).
 ///
 /// Dipakai lewat `context.petme`. Nanti kalau palet ini disetujui tim, nilainya
@@ -149,7 +151,8 @@ extension PetMePaletteContext on BuildContext {
       Theme.of(this).extension<PetMePalette>() ?? PetMePalette.light;
 }
 
-/// Tema untuk preview katalog. Font bawaan (Roboto), tanpa package tambahan.
+/// Tema untuk preview katalog. Font Poppins (dimuat lewat `loadPetMeFonts()`),
+/// tanpa package tambahan.
 ThemeData buildPetMeTheme(Brightness brightness) {
   final p = brightness == Brightness.light ? PetMePalette.light : PetMePalette.dark;
   final scheme = ColorScheme(
@@ -168,7 +171,7 @@ ThemeData buildPetMeTheme(Brightness brightness) {
     outline: p.line,
     outlineVariant: p.line,
   );
-  final base = ThemeData(useMaterial3: true, colorScheme: scheme);
+  final base = ThemeData(useMaterial3: true, colorScheme: scheme, fontFamily: petMeFontFamily);
   final text = base.textTheme.apply(bodyColor: p.ink, displayColor: p.ink);
 
   return base.copyWith(

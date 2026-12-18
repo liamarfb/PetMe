@@ -13,6 +13,7 @@ import '../providers/catalog_provider.dart';
 import '../providers/wishlist_provider.dart';
 import '../screens/favorites_screen.dart';
 import '../screens/home_catalog_screen.dart';
+import '../widgets/petme_fonts.dart';
 import 'petme_preview_theme.dart';
 import 'preview_login_screen.dart';
 
@@ -29,6 +30,7 @@ import 'preview_login_screen.dart';
 /// sini hanya tiruan supaya layar katalog bisa dicoba.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await loadPetMeFonts(); // Poppins, tanpa pubspec/package
   final useSupabase = SupabaseConfig.supabaseUrl.isNotEmpty;
   if (useSupabase) {
     await SupabaseConfig.initialize();

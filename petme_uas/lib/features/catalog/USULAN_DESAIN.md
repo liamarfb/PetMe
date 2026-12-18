@@ -103,7 +103,7 @@ HomeCatalogScreen(
 |---|---|---|---|
 | Logo di Beranda | Kotak ikon + tulisan "PetMe" | Ikon jejak kaki oranye + tulisan "PetMe" dua warna (coklat & oranye) dibelah garis meliuk | |
 | Ikon kategori | - | Ikon garis hewan gaya Lucide, digambar Flutter sendiri (tanpa package/emoji) | |
-| Font | Roboto bawaan | Roboto bawaan untuk sekarang. Desain aslinya pakai Poppins, tapi butuh package `google_fonts`. Boleh ditambah? | |
+| Font | Roboto bawaan | **Poppins**, dimuat lewat `FontLoader` dari `lib/features/catalog/widgets/petme_fonts.dart` (dipangkas ke huruf Latin, ~98 KB untuk 5 ketebalan). Tidak menambah package dan tidak mengubah `pubspec.yaml`. Supaya dipakai di seluruh aplikasi: panggil `await loadPetMeFonts()` di `main()` dan isi `fontFamily: petMeFontFamily` di `AppTheme` | |
 
 ---
 
@@ -123,5 +123,5 @@ HomeCatalogScreen(
 3. Guest langsung ke Beranda (poin 4): setuju?
 4. Menu bawah 4 tab + Beranda katalog jadi halaman utama (poin 5): setuju?
 5. Daftar kategori bersama di `lib/core` (poin 6): setuju? Siapa yang buat?
-6. Package `google_fonts` untuk Poppins (poin 7): boleh?
+6. Font Poppins untuk seluruh aplikasi (poin 7): setuju? (tanpa package baru)
 7. Policy baca nama pemilik (poin 8): bisa ditambahkan?
