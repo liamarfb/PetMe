@@ -9,6 +9,7 @@ import 'package:petme_uas/features/my_pets/data/models/my_pet.dart';
 import 'package:petme_uas/features/my_pets/data/my_pets_repository.dart';
 import 'package:petme_uas/features/my_pets/presentation/providers/my_pets_provider.dart';
 import 'package:petme_uas/features/my_pets/presentation/screens/my_pets_screen.dart';
+import 'package:petme_uas/features/my_pets/presentation/screens/pet_form_screen.dart';
 
 class FakeMyPetsRepository implements BaseMyPetsRepository {
   FakeMyPetsRepository({
@@ -216,6 +217,158 @@ void main() {
       await tester.tap(find.widgetWithText(ElevatedButton, 'Hapus').last);
       await tester.pumpAndSettle();
       expect(find.text('Mochi'), findsNothing);
+    });
+  });
+
+  group('PetFormScreen (T08-A)', () {
+    testWidgets('opens in add mode without status dropdown', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: PetFormScreen(),
+        ),
+      );
+
+      expect(find.text('Tambah Hewan'), findsOneWidget);
+      expect(find.text('Simpan Hewan'), findsOneWidget);
+      expect(find.byKey(const Key('pet_form_status_dropdown')), findsNothing);
+    });
+
+    testWidgets('opens in edit mode and pre-fills initial MyPet data',
+        (tester) async {
+      final pet = MyPet(
+        id: 'pet-edit-1',
+        ownerId: 'user-a',
+        name: 'Bobo',
+        category: 'Anjing',
+        breed: 'Poodle',
+        listingType: 'sale',
+        price: 1500000,
+        status: 'reserved',
+        description: 'Sehat dan aktif',
+        medicalInfo: 'Sudah vaksin lengkap',
+        isVaccinated: true,
+        province: 'Jawa Barat',
+        city: 'Kota Bandung',
+        images: const [],
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PetFormScreen(initialPet: pet),
+        ),
+      );
+
+      expect(find.text('Edit Hewan'), findsOneWidget);
+      expect(find.text('Simpan Perubahan'), findsOneWidget);
+      expect(find.text('Bobo'), findsOneWidget);
+      expect(find.text('Anjing'), findsOneWidget);
+      expect(find.text('Poodle'), findsOneWidget);
+      expect(find.text('1500000'), findsOneWidget);
+      expect(find.text('Jawa Barat'), findsOneWidget);
+      expect(find.text('Kota Bandung'), findsOneWidget);
+      expect(find.text('Dipesan'), findsOneWidget);
+      expect(find.text('Sudah vaksin lengkap'), findsOneWidget);
+      expect(find.text('Sehat dan aktif'), findsOneWidget);
+    });
+
+    testWidgets('validates required fields in Indonesian', (tester) async {
+      PetFormData? submitted;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PetFormScreen(
+            onSubmit: (data) => submitted = data,
+          ),
+        ),
+      );
+
+      await tester.ensureVisible(
+        find.byKey(const Key('pet_form_submit_button')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('pet_form_submit_button')));
+      await tester.pumpAndSettle();
+
+      expect(submitted, isNull);
+      expect(find.text('Nama hewan wajib diisi.'), findsOneWidget);
+      expect(find.text('Kategori wajib diisi.'), findsOneWidget);
+      expect(find.text('Provinsi wajib diisi.'), findsOneWidget);
+      expect(find.text('Kota / Kabupaten wajib diisi.'), findsOneWidget);
+    });
+
+    testWidgets('validates negative price', (tester) async {
+      PetFormData? submitted;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: PetFormScreen(
+            onSubmit: (data) => submitted = data,
+          ),
+        ),
+      );
+
+      await tester.enterText(
+        find.byKey(const Key('pet_form_price_field')),
+        '-5000',
+      );
+      final scrollView = find.byKey(
+  const Key('pet_form_scroll_view'),
+);
+
+    await tester.drag(
+      scrollView,
+      const Offset(0, -600),
+    );
+    await tester.pumpAndSettle();
+
+    final submitButton = find.byKey(
+      const Key('pet_form_submit_button'),
+    );
+
+      await tester.ensureVisible(submitButton);
+      await tester.pumpAndSettle();
+
+      await tester.tap(submitButton);
+      await tester.pumpAndSettle();
+
+      expect(submitted, isNull);
+      expect(find.text('Harga tidak boleh negatif.'), findsOneWidget);
+    });
+
+    testWidgets('allows selecting province and city, and resets city on province change',
+        (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: PetFormScreen(),
+        ),
+      );
+
+      await tester.ensureVisible(
+        find.byKey(const Key('pet_form_province_dropdown')),
+      );
+      await tester.pumpAndSettle();
+
+      // Select Bali -> Denpasar
+      await tester.tap(find.byKey(const Key('pet_form_province_dropdown')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bali').last);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('pet_form_city_dropdown_Bali')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Kota Denpasar').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Kota Denpasar'), findsOneWidget);
+
+      // Change province to Jawa Barat -> Denpasar should be reset
+      await tester.tap(find.byKey(const Key('pet_form_province_dropdown')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Jawa Barat').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Kota Denpasar'), findsNothing);
+      expect(find.text('Pilih kota / kabupaten'), findsOneWidget);
     });
   });
 }
