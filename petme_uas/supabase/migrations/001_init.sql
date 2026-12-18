@@ -34,7 +34,7 @@ create table if not exists public.pets (
   is_vaccinated boolean not null default false,
   province text not null,
   city text not null,
-  image_urls text[] not null default '{}',
+  images text[] not null default '{}',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

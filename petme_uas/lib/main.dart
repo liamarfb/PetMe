@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'core/config/supabase_config.dart';
+import 'core/theme/app_theme.dart';
 import 'core/widgets/about_screen.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/data/profile_repository.dart';
@@ -41,10 +42,9 @@ class PetMeApp extends StatelessWidget {
       child: MaterialApp(
         title: 'PetMe',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
-          useMaterial3: true,
-        ),
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        themeMode: ThemeMode.system,
         home: const _AuthGate(),
       ),
     );
@@ -91,7 +91,6 @@ class _TemporaryHomeScreenState extends State<_TemporaryHomeScreen> {
       messenger.showSnackBar(
         const SnackBar(
           content: Text('Berhasil keluar dari akun.'),
-          behavior: SnackBarBehavior.floating,
         ),
       );
     } else {
@@ -99,7 +98,6 @@ class _TemporaryHomeScreenState extends State<_TemporaryHomeScreen> {
         SnackBar(
           content: Text(authProvider.errorMessage ?? 'Gagal keluar.'),
           backgroundColor: Theme.of(context).colorScheme.error,
-          behavior: SnackBarBehavior.floating,
         ),
       );
     }
@@ -113,15 +111,43 @@ class _TemporaryHomeScreenState extends State<_TemporaryHomeScreen> {
     );
   }
 
+  String _initialsFromName(String name) {
+    final parts = name.trim().split(RegExp(r'\s+'));
+    if (parts.isEmpty || parts.first.isEmpty) return 'P';
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return '${parts.first[0]}${parts[1][0]}'.toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) {
     final authProvider = context.watch<AuthProvider>();
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final petMeColors = context.petMeColors;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_selectedIndex == 0 ? 'PetMe' : 'Profil Saya'),
+        title: Row(
+          children: [
+            ExcludeSemantics(
+              child: Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: colorScheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.pets_rounded,
+                  size: 20,
+                  color: colorScheme.primary,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(_selectedIndex == 0 ? 'PetMe' : 'Profil Saya'),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'Tentang PetMe',
@@ -137,108 +163,305 @@ class _TemporaryHomeScreenState extends State<_TemporaryHomeScreen> {
       ),
       body: _selectedIndex == 0
           ? SafeArea(
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(24),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                child: Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 420),
-                    child: Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.pets_rounded,
-                              size: 56,
-                              color: colorScheme.primary,
+                    constraints: const BoxConstraints(maxWidth: 540),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(22),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                colorScheme.primary,
+                                petMeColors.brandAccent,
+                              ],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
                             ),
-                            const SizedBox(height: 16),
-                            Text(
-                              'Selamat datang, ${authProvider.userDisplayName}!',
-                              textAlign: TextAlign.center,
-                              style: textTheme.titleLarge?.copyWith(
-                                fontWeight: FontWeight.bold,
+                            borderRadius:
+                                BorderRadius.circular(AppTheme.radiusLg),
+                            boxShadow: [
+                              BoxShadow(
+                                color:
+                                    colorScheme.primary.withValues(alpha: 0.24),
+                                blurRadius: 18,
+                                offset: const Offset(0, 8),
                               ),
-                            ),
-                            const SizedBox(height: 8),
-                            if (authProvider.currentUser?.email != null)
-                              Text(
-                                authProvider.currentUser!.email!,
-                                textAlign: TextAlign.center,
-                                style: textTheme.bodyMedium?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
+                            ],
+                          ),
+                          child: Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 28,
+                                backgroundColor: colorScheme.onPrimary
+                                    .withValues(alpha: 0.22),
+                                foregroundColor: colorScheme.onPrimary,
+                                child: Text(
+                                  _initialsFromName(
+                                    authProvider.userDisplayName,
+                                  ),
+                                  style: textTheme.titleLarge?.copyWith(
+                                    color: colorScheme.onPrimary,
+                                  ),
                                 ),
                               ),
-                            const SizedBox(height: 24),
-                            SizedBox(
-                              width: double.infinity,
-                              child: FilledButton.icon(
-                                onPressed: () {
-                                  setState(() {
-                                    _selectedIndex = 1;
-                                  });
-                                },
-                                icon: const Icon(Icons.person_outline),
-                                label: const Text('Buka Profil & Saldo'),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            SizedBox(
-                              width: double.infinity,
-                              child: OutlinedButton.icon(
-                                onPressed: _openAboutScreen,
-                                icon: const Icon(Icons.info_outline_rounded),
-                                label: const Text('Tentang PetMe'),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            SizedBox(
-                              width: double.infinity,
-                              child: FilledButton.tonalIcon(
-                                onPressed: authProvider.isLoading
-                                    ? null
-                                    : _handleLogout,
-                                icon: authProvider.isLoading
-                                    ? const SizedBox(
-                                        height: 18,
-                                        width: 18,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Halo, ${authProvider.userDisplayName}!',
+                                      style: textTheme.titleLarge?.copyWith(
+                                        color: colorScheme.onPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    if (authProvider.currentUser?.email != null)
+                                      Text(
+                                        authProvider.currentUser!.email!,
+                                        style: textTheme.bodySmall?.copyWith(
+                                          color: colorScheme.onPrimary
+                                              .withValues(alpha: 0.9),
                                         ),
-                                      )
-                                    : const Icon(Icons.logout_rounded),
-                                label: const Text('Logout'),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        Text(
+                          'Alur Utama PetMe',
+                          style: textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _ModeHighlightCard(
+                                badge: 'ADOPSI',
+                                title: 'Screening Layak',
+                                subtitle: 'Kuesioner calon pengadopsi.',
+                                icon: Icons.favorite_outline_rounded,
+                                badgeBg: petMeColors.adoptionBadgeBg,
+                                badgeFg: petMeColors.adoptionBadgeFg,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _ModeHighlightCard(
+                                badge: 'DIJUAL',
+                                title: 'Rekber 2 x 24 Jam',
+                                subtitle: 'Dana aman sampai diterima.',
+                                icon: Icons.verified_user_outlined,
+                                badgeBg: petMeColors.saleBadgeBg,
+                                badgeFg: petMeColors.saleBadgeFg,
                               ),
                             ),
                           ],
                         ),
-                      ),
+                        const SizedBox(height: 20),
+                        Text(
+                          'Akses Cepat',
+                          style: textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 10),
+                        Card(
+                          clipBehavior: Clip.antiAlias,
+                          child: Column(
+                            children: [
+                              ListTile(
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                  vertical: 8,
+                                ),
+                                leading: Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: BoxDecoration(
+                                    color: colorScheme.primaryContainer,
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: Icon(
+                                    Icons.account_balance_wallet_outlined,
+                                    color: colorScheme.primary,
+                                  ),
+                                ),
+                                title: const Text(
+                                  'Profil & Saldo Dompet',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                                subtitle: const Text(
+                                  'Lengkapi domisili, info rekening, dan pantau saldo Rekber.',
+                                ),
+                                trailing:
+                                    const Icon(Icons.chevron_right_rounded),
+                                onTap: () {
+                                  setState(() {
+                                    _selectedIndex = 1;
+                                  });
+                                },
+                              ),
+                              const Divider(indent: 18, endIndent: 18),
+                              ListTile(
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                  vertical: 8,
+                                ),
+                                leading: Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: BoxDecoration(
+                                    color: petMeColors.adoptionBadgeBg,
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: Icon(
+                                    Icons.info_outline_rounded,
+                                    color: petMeColors.adoptionBadgeFg,
+                                  ),
+                                ),
+                                title: const Text(
+                                  'Tentang PetMe',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                                subtitle: const Text(
+                                  'Versi aplikasi v0.1.0 dan identitas tim pengembang.',
+                                ),
+                                trailing:
+                                    const Icon(Icons.chevron_right_rounded),
+                                onTap: _openAboutScreen,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        OutlinedButton.icon(
+                          onPressed:
+                              authProvider.isLoading ? null : _handleLogout,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: colorScheme.error,
+                            side: BorderSide(color: colorScheme.error),
+                          ),
+                          icon: authProvider.isLoading
+                              ? const SizedBox(
+                                  height: 18,
+                                  width: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.logout_rounded),
+                          label: const Text('Logout'),
+                        ),
+                      ],
                     ),
                   ),
                 ),
               ),
             )
           : const ProfileScreen(showAppBar: false),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) {
-          setState(() {
-            _selectedIndex = index;
-          });
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Beranda',
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(color: petMeColors.cardBorder, width: 1),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline_rounded),
-            selectedIcon: Icon(Icons.person_rounded),
-            label: 'Profil',
-          ),
-        ],
+        ),
+        child: NavigationBar(
+          selectedIndex: _selectedIndex,
+          onDestinationSelected: (index) {
+            setState(() {
+              _selectedIndex = index;
+            });
+          },
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home_rounded),
+              label: 'Beranda',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.person_outline_rounded),
+              selectedIcon: Icon(Icons.person_rounded),
+              label: 'Profil',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ModeHighlightCard extends StatelessWidget {
+  const _ModeHighlightCard({
+    required this.badge,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.badgeBg,
+    required this.badgeFg,
+  });
+
+  final String badge;
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Color badgeBg;
+  final Color badgeFg;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: badgeBg,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    badge,
+                    style: textTheme.labelSmall?.copyWith(
+                      color: badgeFg,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                ),
+                const Spacer(),
+                ExcludeSemantics(
+                  child: Icon(icon, size: 20, color: badgeFg),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              title,
+              style: textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(subtitle, style: textTheme.bodySmall),
+          ],
+        ),
       ),
     );
   }

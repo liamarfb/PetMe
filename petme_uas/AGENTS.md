@@ -65,6 +65,6 @@ Informasi berikut wajib ditampilkan secara akurat pada halaman **About** di dala
 | :--- | :--- | :--- |
 | **Anggota 1 (Project Lead)** | Liam Arta Febrio | 2415051087 |
 | **Anggota 2 (Catalog & Wishlist)** | *[Isi Nama Anggota 2]* | *[Isi NIM Anggota 2]* |
-| **Anggota 3 (My Pets & Upload)** | *[Isi Nama Anggota 3]* | *[Isi NIM Anggota 3]* |
+| **Anggota 3 (My Pets & Upload)** | I Gusti Ayu Agung Gita Udiani | *2415051010* |
 | **Anggota 4 (Adoption & Screening)** | *[Isi Nama Anggota 4]* | *[Isi NIM Anggota 4]* |
 | **Anggota 5 (Chat & Rekber)** | *[Isi Nama Anggota 5]* | *[Isi NIM Anggota 5]* |
