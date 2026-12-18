@@ -14,6 +14,7 @@ import 'features/auth/presentation/providers/profile_provider.dart';
 import 'features/auth/presentation/screens/login_screen.dart';
 import 'features/auth/presentation/screens/profile_screen.dart';
 import 'features/catalog/data/catalog_repository.dart';
+import 'features/catalog/data/pet_model.dart';
 import 'features/catalog/data/supabase_catalog_repository.dart';
 import 'features/catalog/data/supabase_wishlist_repository.dart';
 import 'features/catalog/data/wishlist_repository.dart';
@@ -23,11 +24,21 @@ import 'features/catalog/providers/wishlist_provider.dart';
 import 'features/catalog/screens/favorites_screen.dart';
 import 'features/catalog/screens/home_catalog_screen.dart';
 import 'features/catalog/widgets/petme_fonts.dart';
+import 'features/chat/data/chat_repository.dart';
+import 'features/chat/data/models/chat_room.dart';
+import 'features/chat/presentation/providers/chat_provider.dart';
+import 'features/chat/presentation/screens/chat_list_screen.dart';
+import 'features/chat/presentation/screens/chat_room_screen.dart';
 import 'features/my_pets/data/models/my_pet.dart';
 import 'features/my_pets/data/my_pets_repository.dart';
 import 'features/my_pets/presentation/providers/my_pets_provider.dart';
 import 'features/my_pets/presentation/screens/my_pets_screen.dart';
 import 'features/my_pets/presentation/screens/pet_form_screen.dart';
+import 'features/transaction/data/models/pet_transaction.dart';
+import 'features/transaction/data/transaction_repository.dart';
+import 'features/transaction/presentation/providers/transaction_provider.dart';
+import 'features/transaction/presentation/screens/checkout_screen.dart';
+import 'features/transaction/presentation/screens/transaction_list_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -48,6 +59,8 @@ class PetMeApp extends StatelessWidget {
     this.catalogRepository,
     this.wishlistRepository,
     this.myPetsRepository,
+    this.chatRepository,
+    this.transactionRepository,
   });
 
   final BaseAuthRepository? authRepository;
@@ -55,6 +68,8 @@ class PetMeApp extends StatelessWidget {
   final CatalogRepository? catalogRepository;
   final WishlistRepository? wishlistRepository;
   final BaseMyPetsRepository? myPetsRepository;
+  final BaseChatRepository? chatRepository;
+  final BaseTransactionRepository? transactionRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -79,6 +94,14 @@ class PetMeApp extends StatelessWidget {
         ),
         ChangeNotifierProvider<MyPetsProvider>(
           create: (_) => MyPetsProvider(myPetsRepository ?? MyPetsRepository()),
+        ),
+        ChangeNotifierProvider<ChatProvider>(
+          create: (_) => ChatProvider(chatRepository ?? ChatRepository()),
+        ),
+        ChangeNotifierProvider<TransactionProvider>(
+          create: (_) => TransactionProvider(
+            transactionRepository ?? TransactionRepository(),
+          ),
         ),
       ],
       child: MaterialApp(
@@ -113,6 +136,7 @@ class PetMeApp extends StatelessWidget {
 /// Shell navigasi utama PetMe yang mengintegrasikan:
 /// - Beranda Katalog & Favorit (Anggota 2 — mendukung mode Guest)
 /// - Hewan Saya + Form Tambah/Edit (Anggota 3)
+/// - Obrolan Real-Time & Pesanan Rekber 2 x 24 Jam (Anggota 5)
 /// - Autentikasi, Profil, Saldo Dompet & About (Anggota 1)
 class _PetMeMainShell extends StatefulWidget {
   const _PetMeMainShell();
@@ -122,6 +146,8 @@ class _PetMeMainShell extends StatefulWidget {
 }
 
 class _PetMeMainShellState extends State<_PetMeMainShell> {
+  static const int _loginTabIndex = 4;
+
   int _selectedIndex = 0;
   bool? _lastLoggedInState;
   AuthProvider? _authProvider;
@@ -157,6 +183,8 @@ class _PetMeMainShellState extends State<_PetMeMainShell> {
     final wishlist = context.read<WishlistProvider>();
     final profile = context.read<ProfileProvider>();
     final myPets = context.read<MyPetsProvider>();
+    final chat = context.read<ChatProvider>();
+    final transaction = context.read<TransactionProvider>();
 
     final isLoggedIn = auth.isLoggedIn;
     wishlist.isGuest = !isLoggedIn;
@@ -169,10 +197,14 @@ class _PetMeMainShellState extends State<_PetMeMainShell> {
       wishlist.loadFavorites();
       profile.loadProfile();
       myPets.loadMyPets();
+      chat.loadRooms();
+      transaction.loadTransactions(checkAutoRelease: true);
     } else {
       if (!isInitial) {
         profile.clearProfile();
         myPets.clearPets();
+        chat.clearAll();
+        transaction.clearAll();
         wishlist.loadFavorites();
         if (_selectedIndex != 0) {
           setState(() => _selectedIndex = 0);
@@ -183,7 +215,8 @@ class _PetMeMainShellState extends State<_PetMeMainShell> {
 
   void _goToLoginTab() {
     if (!mounted) return;
-    setState(() => _selectedIndex = 3);
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() => _selectedIndex = _loginTabIndex);
   }
 
   String? _extractFirstName(AuthProvider authProvider) {
@@ -191,6 +224,129 @@ class _PetMeMainShellState extends State<_PetMeMainShell> {
     final display = authProvider.userDisplayName.trim();
     if (display.isEmpty) return null;
     return display.split(RegExp(r'\s+')).first;
+  }
+
+  TransactionPetSummary _toTransactionPetSummary(Pet pet) {
+    return TransactionPetSummary(
+      id: pet.id,
+      name: pet.name,
+      category: pet.category,
+      listingType: pet.isAdoption ? 'adoption' : 'sale',
+      price: pet.price,
+      status: pet.status,
+      province: pet.province,
+      city: pet.city,
+      images: pet.imageUrls,
+    );
+  }
+
+  TransactionPetSummary _fromChatPetSummary(ChatPetSummary pet) {
+    return TransactionPetSummary(
+      id: pet.id,
+      name: pet.name,
+      category: pet.category,
+      listingType: pet.listingType,
+      price: pet.price,
+      status: pet.status,
+      province: pet.province,
+      city: pet.city,
+      images: pet.images,
+    );
+  }
+
+  Future<void> _handleOpenChatFromPet(Pet pet) async {
+    final auth = context.read<AuthProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    if (!auth.isLoggedIn) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Masuk terlebih dahulu untuk memulai obrolan.'),
+          ),
+        );
+      _goToLoginTab();
+      return;
+    }
+
+    final chatProvider = context.read<ChatProvider>();
+    final room = await chatProvider.openOrCreateRoomForPet(pet.id);
+    if (!mounted) return;
+
+    if (room == null) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              chatProvider.roomsErrorMessage ??
+                  'Tidak dapat membuka ruang obrolan.',
+            ),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
+      return;
+    }
+
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ChatRoomScreen(
+          room: room,
+          onCheckoutPet: (chatPet) =>
+              _openCheckout(_fromChatPetSummary(chatPet)),
+        ),
+      ),
+    );
+  }
+
+  void _handlePrimaryPetAction(Pet pet) {
+    final auth = context.read<AuthProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    if (!auth.isLoggedIn) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Masuk terlebih dahulu untuk melanjutkan transaksi.'),
+          ),
+        );
+      _goToLoginTab();
+      return;
+    }
+
+    if (pet.isAdoption) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Kuesioner pengajuan adopsi (T10–T11) sedang disiapkan Anggota 4.',
+            ),
+          ),
+        );
+      return;
+    }
+
+    _openCheckout(_toTransactionPetSummary(pet));
+  }
+
+  Future<void> _openCheckout(TransactionPetSummary petSummary) async {
+    final catalogProvider = context.read<CatalogProvider>();
+    final myPetsProvider = context.read<MyPetsProvider>();
+
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CheckoutScreen(
+          pet: petSummary,
+          onTransactionCreated: (_) {
+            catalogProvider.loadPets();
+            myPetsProvider.loadMyPets();
+          },
+        ),
+      ),
+    );
   }
 
   Future<void> _openPetForm({MyPet? initialPet}) async {
@@ -278,11 +434,15 @@ class _PetMeMainShellState extends State<_PetMeMainShell> {
             catalog: catalogProvider,
             wishlist: wishlistProvider,
             userName: firstName,
+            onPrimaryAction: _handlePrimaryPetAction,
+            onChat: _handleOpenChatFromPet,
           ),
           isLoggedIn
               ? FavoritesScreen(
                   wishlist: wishlistProvider,
                   onBrowse: () => setState(() => _selectedIndex = 0),
+                  onPrimaryAction: _handlePrimaryPetAction,
+                  onChat: _handleOpenChatFromPet,
                 )
               : _GuestLoginPrompt(
                   icon: Icons.favorite_outline_rounded,
@@ -301,6 +461,18 @@ class _PetMeMainShellState extends State<_PetMeMainShell> {
                   title: 'Kelola Listing Hewan Saya',
                   description:
                       'Masuk dengan akun PetMe untuk memposting hewan adopsi atau jual dan mengelola listing milikmu.',
+                  onLoginPressed: _goToLoginTab,
+                ),
+          isLoggedIn
+              ? _ActivityHubScreen(
+                  onCheckoutPet: (chatPet) =>
+                      _openCheckout(_fromChatPetSummary(chatPet)),
+                )
+              : _GuestLoginPrompt(
+                  icon: Icons.forum_outlined,
+                  title: 'Obrolan & Pesanan Rekber',
+                  description:
+                      'Masuk dengan akun PetMe untuk mengobrol real-time dengan pemilik hewan dan memantau transaksi Rekber.',
                   onLoginPressed: _goToLoginTab,
                 ),
           isLoggedIn ? const ProfileScreen() : const LoginScreen(),
@@ -322,6 +494,11 @@ class _PetMeMainShellState extends State<_PetMeMainShell> {
               wishlistProvider.loadFavorites();
             } else if (index == 2 && isLoggedIn) {
               context.read<MyPetsProvider>().loadMyPets();
+            } else if (index == 3 && isLoggedIn) {
+              context.read<ChatProvider>().loadRooms();
+              context
+                  .read<TransactionProvider>()
+                  .loadTransactions(checkAutoRelease: true);
             }
           },
           destinations: [
@@ -340,11 +517,56 @@ class _PetMeMainShellState extends State<_PetMeMainShell> {
               selectedIcon: Icon(Icons.pets_rounded),
               label: 'Hewan Saya',
             ),
+            const NavigationDestination(
+              icon: Icon(Icons.receipt_long_outlined),
+              selectedIcon: Icon(Icons.receipt_long_rounded),
+              label: 'Transaksi',
+            ),
             NavigationDestination(
               icon: const Icon(Icons.person_outline_rounded),
               selectedIcon: const Icon(Icons.person_rounded),
               label: isLoggedIn ? 'Profil' : 'Masuk',
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Hub gabungan Anggota 5 (T12 Obrolan Real-Time & T13–T16 Pesanan Rekber).
+class _ActivityHubScreen extends StatelessWidget {
+  const _ActivityHubScreen({this.onCheckoutPet});
+
+  final void Function(ChatPetSummary pet)? onCheckoutPet;
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Obrolan & Rekber'),
+          bottom: const TabBar(
+            tabs: [
+              Tab(
+                icon: Icon(Icons.chat_bubble_outline_rounded, size: 18),
+                text: 'Obrolan',
+              ),
+              Tab(
+                icon: Icon(Icons.verified_user_outlined, size: 18),
+                text: 'Pesanan Rekber',
+              ),
+            ],
+          ),
+        ),
+        body: TabBarView(
+          children: [
+            ChatListScreen(
+              showAppBar: false,
+              onCheckoutPet: onCheckoutPet,
+            ),
+            const TransactionListScreen(showAppBar: false),
           ],
         ),
       ),

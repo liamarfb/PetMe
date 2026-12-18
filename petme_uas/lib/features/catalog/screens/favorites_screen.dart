@@ -13,12 +13,24 @@ import 'pet_detail_screen.dart';
 
 /// Halaman "Favorit Saya" (T06).
 class FavoritesScreen extends StatefulWidget {
-  const FavoritesScreen({super.key, required this.wishlist, this.onBrowse});
+  const FavoritesScreen({
+    super.key,
+    required this.wishlist,
+    this.onBrowse,
+    this.onPrimaryAction,
+    this.onChat,
+  });
 
   final WishlistProvider wishlist;
 
   /// Pindah ke Beranda (dipakai tombol di halaman kosong).
   final VoidCallback? onBrowse;
+
+  /// Callback aksi utama di Detail Hewan (Ajukan Adopsi / Beli Sekarang).
+  final void Function(Pet pet)? onPrimaryAction;
+
+  /// Callback membuka ruang chat dengan pemilik hewan (T12).
+  final void Function(Pet pet)? onChat;
 
   @override
   State<FavoritesScreen> createState() => _FavoritesScreenState();
@@ -36,7 +48,12 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   void _openDetail(Pet pet) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (context) => PetDetailScreen(pet: pet, wishlist: widget.wishlist),
+        builder: (context) => PetDetailScreen(
+          pet: pet,
+          wishlist: widget.wishlist,
+          onPrimaryAction: widget.onPrimaryAction,
+          onChat: widget.onChat,
+        ),
       ),
     );
   }

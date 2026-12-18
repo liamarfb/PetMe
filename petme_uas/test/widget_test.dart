@@ -4,15 +4,22 @@ import 'package:petme_uas/features/catalog/data/wishlist_repository.dart';
 import 'package:petme_uas/main.dart';
 
 import 'auth_test.dart';
+import 'chat_test.dart';
 import 'profile_test.dart';
+import 'transaction_test.dart';
 
 void main() {
   testWidgets(
-      'Mode Guest menampilkan Katalog Beranda dan tab Masuk membuka LoginScreen',
+      'Mode Guest menampilkan Katalog Beranda, 5 tab navigasi, dan tab Masuk membuka LoginScreen',
       (WidgetTester tester) async {
     final fakeAuth = FakeAuthRepository();
     final fakeProfile = FakeProfileRepository();
-    addTearDown(fakeAuth.dispose);
+    final fakeChatBackend = FakeChatBackend();
+    final fakeTxBackend = FakeTransactionBackend();
+    addTearDown(() async {
+      await fakeAuth.dispose();
+      await fakeChatBackend.dispose();
+    });
 
     await tester.pumpWidget(
       PetMeApp(
@@ -20,15 +27,24 @@ void main() {
         profileRepository: fakeProfile,
         catalogRepository: DummyCatalogRepository(),
         wishlistRepository: DummyWishlistRepository(),
+        chatRepository: FakeChatRepository(
+          backend: fakeChatBackend,
+          activeUserId: null,
+        ),
+        transactionRepository: FakeTransactionRepository(
+          backend: fakeTxBackend,
+          activeUserId: null,
+        ),
       ),
     );
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
 
-    // Navigasi utama tampil dengan 4 tab.
+    // Navigasi utama tampil dengan 5 tab.
     expect(find.text('Beranda'), findsOneWidget);
     expect(find.text('Favorit'), findsOneWidget);
     expect(find.text('Hewan Saya'), findsOneWidget);
+    expect(find.text('Transaksi'), findsOneWidget);
     expect(find.text('Masuk'), findsWidgets);
 
     // Pindah ke tab Masuk -> tampil LoginScreen.

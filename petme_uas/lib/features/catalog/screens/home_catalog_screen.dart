@@ -25,6 +25,8 @@ class HomeCatalogScreen extends StatefulWidget {
     required this.catalog,
     required this.wishlist,
     this.userName,
+    this.onPrimaryAction,
+    this.onChat,
   });
 
   final CatalogProvider catalog;
@@ -32,6 +34,12 @@ class HomeCatalogScreen extends StatefulWidget {
 
   /// Nama depan pengguna yang login. `null` untuk Guest.
   final String? userName;
+
+  /// Callback aksi utama di Detail Hewan (Ajukan Adopsi / Beli Sekarang).
+  final void Function(Pet pet)? onPrimaryAction;
+
+  /// Callback membuka ruang chat dengan pemilik hewan (T12).
+  final void Function(Pet pet)? onChat;
 
   @override
   State<HomeCatalogScreen> createState() => _HomeCatalogScreenState();
@@ -126,6 +134,8 @@ class _HomeCatalogScreenState extends State<HomeCatalogScreen> {
           pet: pet,
           wishlist: widget.wishlist,
           heroTag: petHeroTag(pet.id),
+          onPrimaryAction: widget.onPrimaryAction,
+          onChat: widget.onChat,
         ),
       ),
     );
