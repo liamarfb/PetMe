@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -43,13 +44,13 @@ class PetImageService implements BasePetImageService {
     SupabaseClient? supabaseClient,
     ImageCompressFn? compressFn,
   })  : _client = supabaseClient,
-        _compressFn = compressFn ?? _defaultCompressFn;
+        _customCompressFn = compressFn;
 
   static const String bucketName = 'pet-images';
   static const int maxFileSizeBytes = 2 * 1024 * 1024; // 2 MB
 
   final SupabaseClient? _client;
-  final ImageCompressFn _compressFn;
+  final ImageCompressFn? _customCompressFn;
   final Random _random = Random();
 
   SupabaseClient get _supabase => _client ?? SupabaseConfig.client;
@@ -70,7 +71,7 @@ class PetImageService implements BasePetImageService {
   }
 
   /// Mengompresi satu file foto secara bertahap hingga ukurannya <= 2 MB
-  /// tanpa mengubah file asli.
+  /// tanpa mengubah file asli. Mendukung Mobile/Desktop dan Flutter Web.
   Future<Uint8List> compressToMax2Mb(XFile file) async {
     const steps = <({int quality, int minDimension})>[
       (quality: 85, minDimension: 1600),
@@ -80,11 +81,56 @@ class PetImageService implements BasePetImageService {
       (quality: 30, minDimension: 640),
     ];
 
+    // Khusus Flutter Web (tanpa custom compressFn): baca bytes dari XFile
+    // karena compressWithFile tidak mendukung blob URL di Web.
+    if (_customCompressFn == null && kIsWeb) {
+      final rawBytes = await file.readAsBytes();
+      Uint8List? lastBytes;
+      for (final step in steps) {
+        try {
+          final compressed = await FlutterImageCompress.compressWithList(
+            rawBytes,
+            quality: step.quality,
+            minWidth: step.minDimension,
+            minHeight: step.minDimension,
+            format: CompressFormat.jpeg,
+          );
+          if (compressed.isNotEmpty) {
+            lastBytes = compressed;
+            if (compressed.lengthInBytes <= maxFileSizeBytes) {
+              return compressed;
+            }
+          }
+        } catch (_) {
+          // Jika kompresi Web tidak tersedia, izinkan rawBytes bila sudah <= 2 MB.
+          if (rawBytes.isNotEmpty &&
+              rawBytes.lengthInBytes <= maxFileSizeBytes) {
+            return rawBytes;
+          }
+          throw PetImageException(
+            'Gagal mengompresi foto "${file.name}". Gunakan foto berukuran <= 2 MB.',
+          );
+        }
+      }
+
+      if (rawBytes.isNotEmpty && rawBytes.lengthInBytes <= maxFileSizeBytes) {
+        return rawBytes;
+      }
+
+      final sizeMb =
+          ((lastBytes?.lengthInBytes ?? rawBytes.lengthInBytes) / (1024 * 1024))
+              .toStringAsFixed(2);
+      throw PetImageException(
+        'Ukuran foto "${file.name}" masih $sizeMb MB setelah kompresi (maksimal 2 MB).',
+      );
+    }
+
+    final compressFn = _customCompressFn ?? _defaultCompressFn;
     Uint8List? lastBytes;
     for (final step in steps) {
       Uint8List? compressed;
       try {
-        compressed = await _compressFn(
+        compressed = await compressFn(
           file.path,
           quality: step.quality,
           minWidth: step.minDimension,

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -117,13 +118,21 @@ class PetImagePickerSection extends StatelessWidget {
                     key: ValueKey('new_photo_$i'),
                     removeButtonKey: Key('remove_new_photo_$i'),
                     onRemove: isEnabled ? () => onRemoveNewImage(i) : null,
-                    child: Image.file(
-                      File(newImages[i].path),
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const _PhotoFallback(
-                        icon: Icons.image_outlined,
-                      ),
-                    ),
+                    child: kIsWeb
+                        ? Image.network(
+                            newImages[i].path,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => const _PhotoFallback(
+                              icon: Icons.image_outlined,
+                            ),
+                          )
+                        : Image.file(
+                            File(newImages[i].path),
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => const _PhotoFallback(
+                              icon: Icons.image_outlined,
+                            ),
+                          ),
                   ),
               ],
             ),
