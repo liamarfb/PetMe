@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:provider/provider.dart';
 import '../../data/models/adoption_request_model.dart';
-import '../../data/services/adoption_service.dart';
+import '../providers/adoption_provider.dart';
 import '../widgets/adoption_request_card.dart';
 
 class IncomingRequestsScreen extends StatefulWidget {
@@ -23,126 +23,96 @@ class IncomingRequestsScreen extends StatefulWidget {
 }
 
 class _IncomingRequestsScreenState extends State<IncomingRequestsScreen> {
-  late final AdoptionService _service;
-  List<AdoptionRequest> _requests = [];
-  bool _loading = true;
-  String? _busyId;
-  String? _error;
-
   @override
   void initState() {
     super.initState();
-    _service = AdoptionService(Supabase.instance.client);
-    _loadRequests();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _loadRequests();
+    });
   }
 
   Future<void> _loadRequests() async {
-    final ownerId = Supabase.instance.client.auth.currentUser?.id;
-    if (ownerId == null) {
-      setState(() {
-        _loading = false;
-        _error = 'Silakan login sebagai pemilik hewan.';
-      });
-      return;
-    }
-
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-
-    try {
-      final all = await _service.fetchIncomingRequests(ownerId);
-      final filtered = all.where((r) => r.petId == widget.petId).toList();
-      if (!mounted) return;
-      setState(() {
-        _requests = filtered;
-        _loading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = 'Gagal memuat pengajuan: $e';
-        _loading = false;
-      });
-    }
+    await context.read<AdoptionProvider>().loadIncomingRequests(
+          petId: widget.petId,
+        );
   }
 
   Future<void> _handleApprove(AdoptionRequest req) async {
-    setState(() => _busyId = req.id);
-    try {
-      final needsEscrow = await _service.approveRequest(
-        requestId: req.id,
-        petId: widget.petId,
-        adoptionFee: widget.adoptionFee,
-      );
-      if (!mounted) return;
+    final provider = context.read<AdoptionProvider>();
+    final result = await provider.approveRequest(
+      requestId: req.id,
+      petId: widget.petId,
+      adoptionFee: widget.adoptionFee,
+    );
+    if (!mounted) return;
 
-      if (needsEscrow) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Disetujui. Lanjutkan ke alur pembayaran Rekber.'),
-          ),
-        );
-        widget.onRequireEscrow?.call(req);
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Adopsi gratis disetujui, status hewan jadi adopted.'),
-          ),
-        );
-      }
-
-      await _loadRequests();
-    } catch (e) {
-      if (!mounted) return;
+    if (!result.success) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal menyetujui: $e')),
+        SnackBar(
+          content: Text(provider.errorMessage ?? 'Gagal menyetujui pengajuan.'),
+        ),
       );
-    } finally {
-      if (mounted) setState(() => _busyId = null);
+      return;
+    }
+
+    if (result.needsEscrow) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Disetujui. Lanjutkan ke alur pembayaran Rekber.'),
+        ),
+      );
+      widget.onRequireEscrow?.call(req);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Adopsi gratis disetujui, status hewan jadi adopted.'),
+        ),
+      );
     }
   }
 
   Future<void> _handleReject(AdoptionRequest req) async {
-    setState(() => _busyId = req.id);
-    try {
-      await _service.rejectRequest(req.id);
-      if (!mounted) return;
+    final provider = context.read<AdoptionProvider>();
+    final ok = await provider.rejectRequest(req.id);
+    if (!mounted) return;
+
+    if (ok) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Pengajuan adopsi ditolak.')),
       );
-      await _loadRequests();
-    } catch (e) {
-      if (!mounted) return;
+    } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal menolak: $e')),
+        SnackBar(
+          content: Text(provider.errorMessage ?? 'Gagal menolak pengajuan.'),
+        ),
       );
-    } finally {
-      if (mounted) setState(() => _busyId = null);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final provider = context.watch<AdoptionProvider>();
+    final requests = provider.incomingRequests;
+
     return Scaffold(
       appBar: AppBar(title: Text('Pengajuan Masuk • ${widget.petName}')),
-      body: _loading
+      body: provider.isLoading && requests.isEmpty
           ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? Center(child: Text(_error!))
-              : _requests.isEmpty
+          : provider.errorMessage != null && requests.isEmpty
+              ? Center(child: Text(provider.errorMessage!))
+              : requests.isEmpty
                   ? const Center(child: Text('Belum ada pengajuan masuk.'))
                   : RefreshIndicator(
                       onRefresh: _loadRequests,
                       child: ListView.builder(
                         padding: const EdgeInsets.all(16),
-                        itemCount: _requests.length,
+                        itemCount: requests.length,
                         itemBuilder: (context, index) {
-                          final req = _requests[index];
+                          final req = requests[index];
                           return AdoptionRequestCard(
                             request: req,
-                            isBusy: _busyId == req.id,
+                            isBusy: provider.busyRequestId == req.id,
                             onApprove: () => _handleApprove(req),
                             onReject: () => _handleReject(req),
                           );

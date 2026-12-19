@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../data/services/adoption_service.dart';
+import 'package:provider/provider.dart';
+import '../providers/adoption_provider.dart';
 import '../widgets/petme_adoption_theme.dart';
 
 class AdoptionFormScreen extends StatefulWidget {
@@ -25,29 +25,22 @@ class _AdoptionFormScreenState extends State<AdoptionFormScreen> {
   final _housingCtrl = TextEditingController();
   final _costCtrl = TextEditingController();
 
-  late final AdoptionService _service;
   bool _checking = true;
   bool _alreadyApplied = false;
-  bool _submitting = false;
 
   @override
   void initState() {
     super.initState();
-    _service = AdoptionService(Supabase.instance.client);
-    _checkDuplicate();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _checkDuplicate();
+    });
   }
 
   Future<void> _checkDuplicate() async {
-    final userId = Supabase.instance.client.auth.currentUser?.id;
-    if (userId == null) {
-      if (mounted) setState(() => _checking = false);
-      return;
-    }
+    final provider = context.read<AdoptionProvider>();
     try {
-      final exists = await _service.hasExistingRequest(
-        petId: widget.petId,
-        adopterId: userId,
-      );
+      final exists = await provider.hasExistingRequest(widget.petId);
       if (!mounted) return;
       setState(() {
         _alreadyApplied = exists;
@@ -61,36 +54,27 @@ class _AdoptionFormScreenState extends State<AdoptionFormScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    final userId = Supabase.instance.client.auth.currentUser?.id;
-    if (userId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Silakan login terlebih dahulu.')),
-      );
-      return;
-    }
+    final provider = context.read<AdoptionProvider>();
+    final ok = await provider.submitRequest(
+      petId: widget.petId,
+      ownerId: widget.ownerId,
+      experience: _experienceCtrl.text,
+      housingCondition: _housingCtrl.text,
+      costCommitment: _costCtrl.text,
+    );
+    if (!mounted) return;
 
-    setState(() => _submitting = true);
-    try {
-      await _service.submitRequest(
-        petId: widget.petId,
-        adopterId: userId,
-        ownerId: widget.ownerId,
-        experience: _experienceCtrl.text,
-        housingCondition: _housingCtrl.text,
-        costCommitment: _costCtrl.text,
-      );
-      if (!mounted) return;
+    if (ok) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Pengajuan adopsi berhasil dikirim.')),
       );
       Navigator.pop(context, true);
-    } catch (e) {
-      if (!mounted) return;
+    } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal mengirim: $e')),
+        SnackBar(
+          content: Text(provider.errorMessage ?? 'Gagal mengirim pengajuan.'),
+        ),
       );
-    } finally {
-      if (mounted) setState(() => _submitting = false);
     }
   }
 
@@ -237,9 +221,14 @@ class _AdoptionFormScreenState extends State<AdoptionFormScreen> {
                         ),
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
-                      onPressed: (_alreadyApplied || _submitting) ? null : _submit,
+                      onPressed: (_alreadyApplied ||
+                              context.watch<AdoptionProvider>().isSubmitting)
+                          ? null
+                          : _submit,
                       child: Text(
-                        _submitting ? 'Mengirim...' : 'Kirim Pengajuan',
+                        context.watch<AdoptionProvider>().isSubmitting
+                            ? 'Mengirim...'
+                            : 'Kirim Pengajuan',
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),

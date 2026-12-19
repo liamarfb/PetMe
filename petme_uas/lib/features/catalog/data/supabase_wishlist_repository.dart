@@ -48,10 +48,13 @@ class SupabaseWishlistRepository implements WishlistRepository {
   @override
   Future<void> add(String petId) async {
     try {
-      // upsert: kalau sudah ada (unik user_id + pet_id), tidak dobel.
-      await _db
-          .from('wishlists')
-          .upsert({'user_id': _userId(), 'pet_id': petId}, onConflict: 'user_id,pet_id');
+      // upsert + ignoreDuplicates: gunakan ON CONFLICT DO NOTHING agar tidak
+      // memerlukan hak UPDATE / policy UPDATE pada tabel wishlists.
+      await _db.from('wishlists').upsert(
+        {'user_id': _userId(), 'pet_id': petId},
+        onConflict: 'user_id,pet_id',
+        ignoreDuplicates: true,
+      );
     } catch (error) {
       throw toCatalogException(error);
     }

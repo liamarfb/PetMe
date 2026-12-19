@@ -10,9 +10,14 @@ import '../providers/auth_provider.dart';
 import '../providers/profile_provider.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key, this.showAppBar = true});
+  const ProfileScreen({
+    super.key,
+    this.showAppBar = true,
+    this.onOpenOutgoingRequests,
+  });
 
   final bool showAppBar;
+  final VoidCallback? onOpenOutgoingRequests;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -611,6 +616,43 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           clipBehavior: Clip.antiAlias,
                           child: Column(
                             children: [
+                              if (widget.onOpenOutgoingRequests != null) ...[
+                                ListTile(
+                                  key: const Key(
+                                    'profile_outgoing_requests_tile',
+                                  ),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 18,
+                                    vertical: 4,
+                                  ),
+                                  leading: Container(
+                                    width: 40,
+                                    height: 40,
+                                    decoration: BoxDecoration(
+                                      color: petMeColors.adoptionBadgeBg,
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Icon(
+                                      Icons.volunteer_activism_outlined,
+                                      color: petMeColors.adoptionBadgeFg,
+                                    ),
+                                  ),
+                                  title: const Text(
+                                    'Pengajuan Adopsi Saya',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  subtitle: const Text(
+                                    'Pantau status pengajuan & lanjutkan pembayaran Rekber',
+                                  ),
+                                  trailing: const Icon(
+                                    Icons.chevron_right_rounded,
+                                  ),
+                                  onTap: widget.onOpenOutgoingRequests,
+                                ),
+                                const Divider(indent: 18, endIndent: 18),
+                              ],
                               ListTile(
                                 contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 18,

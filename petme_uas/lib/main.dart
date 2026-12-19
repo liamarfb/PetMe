@@ -8,8 +8,11 @@ import 'package:provider/provider.dart';
 import 'core/config/supabase_config.dart';
 import 'core/theme/app_theme.dart';
 import 'core/utils/currency_formatter.dart';
+import 'features/adoption/data/services/adoption_service.dart';
+import 'features/adoption/presentation/providers/adoption_provider.dart';
 import 'features/adoption/presentation/screens/adoption_form_screen.dart';
 import 'features/adoption/presentation/screens/incoming_request_screen.dart';
+import 'features/adoption/presentation/screens/outgoing_requests_screen.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/data/profile_repository.dart';
 import 'features/auth/presentation/providers/auth_provider.dart';
@@ -61,6 +64,7 @@ class PetMeApp extends StatelessWidget {
     this.catalogRepository,
     this.wishlistRepository,
     this.myPetsRepository,
+    this.adoptionRepository,
     this.chatRepository,
     this.transactionRepository,
   });
@@ -70,6 +74,7 @@ class PetMeApp extends StatelessWidget {
   final CatalogRepository? catalogRepository;
   final WishlistRepository? wishlistRepository;
   final BaseMyPetsRepository? myPetsRepository;
+  final BaseAdoptionRepository? adoptionRepository;
   final BaseChatRepository? chatRepository;
   final BaseTransactionRepository? transactionRepository;
 
@@ -96,6 +101,11 @@ class PetMeApp extends StatelessWidget {
         ),
         ChangeNotifierProvider<MyPetsProvider>(
           create: (_) => MyPetsProvider(myPetsRepository ?? MyPetsRepository()),
+        ),
+        ChangeNotifierProvider<AdoptionProvider>(
+          create: (_) => AdoptionProvider(
+            adoptionRepository ?? AdoptionService(),
+          ),
         ),
         ChangeNotifierProvider<ChatProvider>(
           create: (_) => ChatProvider(chatRepository ?? ChatRepository()),
@@ -398,6 +408,17 @@ class _PetMeMainShellState extends State<_PetMeMainShell> {
     myPetsProvider.loadMyPets();
   }
 
+  Future<void> _openOutgoingAdoptionRequests() async {
+    final catalogProvider = context.read<CatalogProvider>();
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const OutgoingRequestsScreen(),
+      ),
+    );
+    if (!mounted) return;
+    catalogProvider.loadPets();
+  }
+
   Future<void> _openCheckout(TransactionPetSummary petSummary) async {
     final catalogProvider = context.read<CatalogProvider>();
     final myPetsProvider = context.read<MyPetsProvider>();
@@ -547,7 +568,11 @@ class _PetMeMainShellState extends State<_PetMeMainShell> {
                       'Masuk dengan akun PetMe untuk mengobrol real-time dengan pemilik hewan dan memantau transaksi Rekber.',
                   onLoginPressed: _goToLoginTab,
                 ),
-          isLoggedIn ? const ProfileScreen() : const LoginScreen(),
+          isLoggedIn
+              ? ProfileScreen(
+                  onOpenOutgoingRequests: _openOutgoingAdoptionRequests,
+                )
+              : const LoginScreen(),
         ],
       ),
       bottomNavigationBar: DecoratedBox(
