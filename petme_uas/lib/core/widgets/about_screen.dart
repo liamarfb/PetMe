@@ -44,13 +44,13 @@ class AboutScreen extends StatelessWidget {
     ),
     _TeamMember(
       role: 'Anggota 4 • Adoption & Screening',
-      name: '[Isi Nama Anggota 4]',
-      nim: '[Isi NIM Anggota 4]',
+      name: 'Made Bagus Buda Ariawan',
+      nim: '2415051064',
     ),
     _TeamMember(
       role: 'Anggota 5 • Chat & Rekber',
-      name: '[Isi Nama Anggota 5]',
-      nim: '[Isi NIM Anggota 5]',
+      name: 'Marcellino Juventa Kurniantara',
+      nim: '2415051060',
     ),
   ];
 

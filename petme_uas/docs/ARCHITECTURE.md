@@ -101,7 +101,7 @@ Penambahan package di luar daftar ini memerlukan persetujuan Project Lead:
    ```bash
    flutter build apk --release \
      --dart-define=SUPABASE_URL=https://xxxx.supabase.co \
-     --dart-define=SUPABASE_ANON_KEY=isi_anon_key_kamu_di_sini
+     --dart-define=SUPABASE_PUBLISHABLE_KEY=isi_publishable_key_kamu_di_sini
    ```
 4. Ambil file APK di `build/app/outputs/flutter-apk/app-release.apk`.
 5. Buat Git Tag `v0.1.0` (`git tag v0.1.0 && git push origin v0.1.0`), lalu unggah file APK ke menu **GitHub Releases** (jangan pernah commit file `.apk` ke dalam repository).

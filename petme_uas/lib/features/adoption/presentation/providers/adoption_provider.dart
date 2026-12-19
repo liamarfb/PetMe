@@ -35,6 +35,16 @@ class AdoptionProvider extends ChangeNotifier {
     }
   }
 
+  void clearAll() {
+    _incomingRequests = const [];
+    _outgoingRequests = const [];
+    _isLoading = false;
+    _isSubmitting = false;
+    _busyRequestId = null;
+    _errorMessage = null;
+    notifyListeners();
+  }
+
   Future<bool> hasExistingRequest(String petId) async {
     final userId = _repository.currentUserId;
     if (userId == null || userId.isEmpty) return false;

@@ -202,6 +202,7 @@ class _PetMeMainShellState extends State<_PetMeMainShell> {
     final wishlist = context.read<WishlistProvider>();
     final profile = context.read<ProfileProvider>();
     final myPets = context.read<MyPetsProvider>();
+    final adoption = context.read<AdoptionProvider>();
     final chat = context.read<ChatProvider>();
     final transaction = context.read<TransactionProvider>();
 
@@ -222,6 +223,7 @@ class _PetMeMainShellState extends State<_PetMeMainShell> {
       if (!isInitial) {
         profile.clearProfile();
         myPets.clearPets();
+        adoption.clearAll();
         chat.clearAll();
         transaction.clearAll();
         wishlist.loadFavorites();

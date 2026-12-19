@@ -5,8 +5,11 @@ Platform mobile adopsi dan jual beli hewan peliharaan dengan kuesioner kelayakan
 ## Persiapan Database (Supabase)
 
 1. Buka **Supabase Dashboard → SQL Editor**.
-2. Untuk instalasi baru, jalankan `supabase/migrations/001_init.sql` lalu `supabase/migrations/003_rekber_rpc_and_realtime.sql`.
-3. Jika database sudah pernah menjalankan versi awal `001_init.sql`, jalankan `supabase/migrations/002_align_schema_and_security.sql` lalu `supabase/migrations/003_rekber_rpc_and_realtime.sql` untuk menyelaraskan nama kolom (`images`, `questionnaire_answers`, `seller_id`, `auto_release_at`), mengaktifkan proteksi backend `wallet_balance`, membuat bucket Storage `pet-images`, mengaktifkan Realtime Chat, dan memasang fungsi RPC Rekber.
+2. Jalankan migrasi secara berurutan:
+   - `supabase/migrations/001_init.sql` *(untuk instalasi baru; jika sudah pernah jalan, jalankan `002_align_schema_and_security.sql`)*
+   - `supabase/migrations/003_rekber_rpc_and_realtime.sql` *(Realtime Chat & RPC Rekber)*
+   - `supabase/migrations/004_protected_wildlife_trigger.sql` *(Trigger backend pemblokiran satwa dilindungi)*
+   - `supabase/migrations/005_fix_adoption_rls.sql` *(Penguatan RLS & transisi status pengajuan adopsi)*
 
 ## Cara Menjalankan Aplikasi
 
